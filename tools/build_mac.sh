@@ -14,6 +14,10 @@ cargo tauri build --bundles app --config tauri.release.conf.json
 
 # il .dmg si crea con lo strumento di sistema (quello di Tauri a volte fallisce con «risorsa occupata»)
 APP="target/release/bundle/macos/SpinLab.app"
+# firma ad hoc di tutto il pacchetto (programma, FFmpeg, libreria LAME, risorse). Senza, l'eseguibile ha solo la firma del
+# linker, il pacchetto non risulta sigillato e macOS dice «SpinLab.app è danneggiata» a chi lo scarica da internet.
+codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict "$APP" || { echo "firma non valida"; exit 1; }
 DMG="target/release/bundle/dmg/SpinLab_${VERSION}_aarch64.dmg"
 TMP=$(mktemp -d)
 cp -R "$APP" "$TMP/" && ln -s /Applications "$TMP/Applications"
