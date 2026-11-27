@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "libs/libmp3lame.dylib": "libmp3lame.dylib"
+    }
+  }
+}

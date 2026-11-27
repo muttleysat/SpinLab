@@ -5,10 +5,10 @@ SpinLab DJ usa le librerie e i componenti elencati qui sotto. Ognuno e' distribu
 ## Componenti che non sono librerie Rust
 
 ### LAME (encoder MP3) - LGPL 2.1
-SpinLab registra in MP3 con la libreria LAME 3.100 (https://lame.sourceforge.io), fornita come file separato `libmp3lame.dll` e
-caricata a richiesta. La libreria e' sotto licenza GNU LGPL: potete sostituire `libmp3lame.dll` con una vostra versione compatibile.
-I sorgenti ufficiali sono su https://lame.sourceforge.io e lo script con cui la DLL e' stata costruita e' nel repository del progetto
-(`tools/build_lame_dll.py`). Il testo della licenza e' in `licenses/LICENSE-LAME.txt`.
+SpinLab registra in MP3 con la libreria LAME 3.100 (https://lame.sourceforge.io), fornita come file separato (`libmp3lame.dll` su
+Windows, `libmp3lame.dylib` su macOS) e caricata a richiesta. La libreria e' sotto licenza GNU LGPL: potete sostituirla con una vostra
+versione compatibile. I sorgenti ufficiali sono su https://lame.sourceforge.io e gli script con cui e' stata costruita sono nel
+repository del progetto (`tools/build_lame_dll.py`, `tools/build_lame_mac.sh`). Il testo della licenza e' in `licenses/LICENSE-LAME.txt`.
 
 ### FFmpeg (video e formati) - LGPL (2.1 o successiva; LGPL 3 per la build Windows)
 SpinLab include FFmpeg (https://ffmpeg.org) come programma separato (`ffmpeg.exe` su Windows, `ffmpeg` su macOS), solo in una build LGPL

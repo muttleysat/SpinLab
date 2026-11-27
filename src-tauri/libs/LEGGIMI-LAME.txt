@@ -1,8 +1,10 @@
-libmp3lame.dll - encoder MP3 LAME 3.100
+libmp3lame.dll / libmp3lame.dylib - encoder MP3 LAME 3.100
 ======================================
 Licenza: GNU LGPL (testo in LICENSE-LAME.txt). Sito e sorgenti ufficiali: https://lame.sourceforge.io
 
-Questa DLL e' costruita dai sorgenti ufficiali di LAME 3.100 senza modifiche, con lo script tools/build_lame_dll.py del progetto SpinLab.
+La libreria e' costruita dai sorgenti ufficiali di LAME 3.100 con gli script del progetto SpinLab: tools/build_lame_dll.py
+(Windows, senza modifiche) e tools/build_lame_mac.sh (macOS: dall'elenco delle funzioni esportate si toglie solo lame_init_old,
+che in LAME 3.100 non esiste piu' e blocca il linker di macOS).
 SpinLab la carica a richiesta, solo per registrare in MP3. Potete sostituirla con una vostra versione compatibile
 (stesse funzioni: lame_init, lame_set_*, lame_encode_buffer_interleaved_ieee_float, lame_encode_flush_nogap, lame_close).
 

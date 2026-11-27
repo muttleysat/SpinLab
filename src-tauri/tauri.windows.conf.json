@@ -8,7 +8,8 @@
       "libs/vcredist/msvcp140_codecvt_ids.dll": "msvcp140_codecvt_ids.dll",
       "libs/vcredist/vcruntime140.dll": "vcruntime140.dll",
       "libs/vcredist/vcruntime140_1.dll": "vcruntime140_1.dll",
-      "libs/vcredist/concrt140.dll": "concrt140.dll"
+      "libs/vcredist/concrt140.dll": "concrt140.dll",
+      "libs/libmp3lame.dll": "libmp3lame.dll"
     },
     "windows": {
       "webviewInstallMode": { "type": "offlineInstaller" }

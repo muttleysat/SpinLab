@@ -41,6 +41,10 @@ fn candidates() -> Vec<PathBuf> {
         if let Some(d) = exe.parent() {
             v.push(d.join(name));
             v.push(d.join("libs").join(name));
+            // nell'app per macOS le risorse stanno in Contents/Resources, accanto a Contents/MacOS
+            if let Some(contents) = d.parent() {
+                v.push(contents.join("Resources").join(name));
+            }
             // `cargo tauri dev` e i test girano da target/<profilo>: la DLL sta nella cartella libs del progetto
             for up in d.ancestors().take(4) {
                 v.push(up.join("libs").join(name));
@@ -62,7 +66,7 @@ fn load() -> Result<Library, String> {
             return Ok(l);
         }
     }
-    Err("encoder MP3 non trovato (manca libmp3lame.dll accanto al programma): registra in WAV oppure reinstalla SpinLab".into())
+    Err(format!("encoder MP3 non trovato (manca {} accanto al programma): registra in WAV oppure reinstalla SpinLab", candidates().last().map_or(String::new(), |p| p.display().to_string())))
 }
 
 impl Lame {
