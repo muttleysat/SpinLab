@@ -323,6 +323,11 @@ fn open_with(model: &Path, gpu: Option<u8>) -> Result<Session, String> {
     let env = ENV.get_or_init(|| ort::init().build().map_err(|e| e.to_string())).as_ref().map_err(|e| e.clone())?;
     // su Android 4 thread separano veloci come 6 o 8 (misurato su S26 Ultra) e lasciano liberi i core per audio e interfaccia
     let mut threads = if cfg!(target_os = "android") { 4 } else { std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 12) };
+    // Apple Silicon: solo i core performance. Con anche i core a basso consumo ogni passo del modello aspetta i piu' lenti
+    // (niente velocita' in piu') e il processore resta tutto acceso, quindi scalda di piu'
+    if let Some(p) = pace::performance_cores() {
+        threads = p.clamp(2, 12);
+    }
     // prova: SPIN_STEM_THREADS oppure il file `stem_threads` accanto al modello (comodo su Android)
     if let Some(n) = std::env::var("SPIN_STEM_THREADS").ok().or_else(|| model.parent().and_then(|p| std::fs::read_to_string(p.join("stem_threads")).ok()))
         .and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| (1..=16).contains(n)) {
@@ -747,7 +752,7 @@ impl Hub {
             let model = model_path(&dir);
             loop {
                 // sceglie il lavoro piu' urgente fra i deck
-                let mut best: Option<(Arc<Live>, usize, (u8, f64))> = None;
+                let mut best: Option<(Arc<Live>, usize, (u8, f64), bool)> = None;
                 for d in 0..4 {
                     let Some(live) = hub.live[d].lock().clone() else { continue };
                     if !live.alive.load(Ordering::SeqCst) || live.complete() {
@@ -765,11 +770,13 @@ impl Hub {
                     };
                     let dist = (j * STRIDE) as f64 - pos as f64;
                     let key = (class, dist.max(0.0));
+                    // urgente: il tratto che si sentira' a breve (dalla testina in avanti); il resto del brano e' lavoro in anticipo
+                    let urgent = j * STRIDE + SEG > pos && dist < pace::URGENT_AHEAD_S * SR as f64;
                     if best.as_ref().map_or(true, |b| key < b.2) {
-                        best = Some((live, j, key));
+                        best = Some((live, j, key, urgent));
                     }
                 }
-                let Some((live, j, _)) = best else {
+                let Some((live, j, _, urgent)) = best else {
                     let mut w = hub.wake.0.lock();
                     if !*w {
                         hub.wake.1.wait_for(&mut w, std::time::Duration::from_millis(300));
@@ -787,6 +794,16 @@ impl Hub {
                     live.alive.store(false, Ordering::SeqCst);
                     continue;
                 }
+                // lavoro in anticipo con la macchina molto calda: si aspetta che si raffreddi (il tratto vicino alla testina no)
+                let factor = pace::factor(gpu_in_use());
+                if !urgent && factor.is_infinite() {
+                    let mut w = hub.wake.0.lock();
+                    if !*w {
+                        hub.wake.1.wait_for(&mut w, std::time::Duration::from_secs(2));
+                    }
+                    *w = false;
+                    continue;
+                }
                 let (planar, clen) = live.audio(j);
                 let t_seg = std::time::Instant::now();
                 match infer_segment(&model, planar, clen) {
@@ -796,6 +813,15 @@ impl Hub {
                             continue;
                         }
                         live.on_segment(j, out, &*cb.publish);
+                        // pausa dopo un segmento in anticipo, proporzionale al suo tempo (vedi pace::factor); un nuovo brano o
+                        // un deck che parte la interrompono (wake)
+                        if let Some(rest) = pace::rest(urgent, factor, t_seg.elapsed()) {
+                            let mut w = hub.wake.0.lock();
+                            if !*w {
+                                hub.wake.1.wait_for(&mut w, rest);
+                            }
+                            *w = false;
+                        }
                         let pct = (live.done.load(Ordering::SeqCst) * 100 / live.n) as u32;
                         (cb.progress)(live.deck, &live.path, pct, gpu_in_use());
                         if live.complete() {
@@ -813,6 +839,134 @@ impl Hub {
                 }
             }
         });
+    }
+}
+
+/// Ritmo della separazione secondo la macchina: il tratto vicino alla testina va sempre alla massima velocita'; il resto del
+/// brano (lavoro in anticipo) rallenta solo se c'e' un motivo concreto: portatile a batteria (Windows) o Mac che si scalda
+/// (pressione termica di macOS). Con la GPU, oppure su un computer alla corrente e fresco, non cambia niente.
+pub mod pace {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
+
+    /// secondi davanti alla testina che contano come urgenti
+    pub const URGENT_AHEAD_S: f64 = 60.0;
+
+    /// Pausa dopo un segmento, in multipli del tempo che ha richiesto: 0 = nessuna, 1 = meta' del tempo al lavoro, infinito =
+    /// solo il lavoro urgente.
+    pub fn factor(gpu: bool) -> f64 {
+        let f = if gpu {
+            0.0
+        } else {
+            let heat = match thermal_level() {
+                0 => 0.0,
+                1 => 1.0,
+                2 => 3.0,
+                _ => f64::INFINITY,
+            };
+            heat.max(if on_battery() { 1.0 } else { 0.0 })
+        };
+        // nel registro solo quando cambia
+        static LAST: AtomicU32 = AtomicU32::new(0);
+        let code = if f.is_infinite() { 999 } else { (f * 10.0) as u32 } + 1;
+        if LAST.swap(code, Ordering::Relaxed) != code {
+            let how = if f == 0.0 { "pieno".to_string() } else if f.is_infinite() { "fermo".to_string() } else { format!("con pause x{f}") };
+            eprintln!("stem: ritmo del lavoro in anticipo {how} (temperatura {}, batteria {}, gpu {gpu})", thermal_level(), on_battery());
+        }
+        f
+    }
+
+    /// pausa dopo un segmento durato `took`
+    pub fn rest(urgent: bool, factor: f64, took: Duration) -> Option<Duration> {
+        if urgent || factor <= 0.0 || !factor.is_finite() {
+            return None;
+        }
+        Some(took.mul_f64(factor).min(Duration::from_secs(20)))
+    }
+
+    /// Pressione termica di macOS: 0 normale, 1 moderata, 2 alta, 3 o piu' critica. Altrove 0.
+    #[cfg(target_os = "macos")]
+    pub fn thermal_level() -> u64 {
+        use std::os::raw::{c_char, c_int};
+        extern "C" {
+            fn notify_register_check(name: *const c_char, out_token: *mut c_int) -> u32;
+            fn notify_get_state(token: c_int, state: *mut u64) -> u32;
+        }
+        static TOKEN: std::sync::OnceLock<Option<c_int>> = std::sync::OnceLock::new();
+        let tok = *TOKEN.get_or_init(|| {
+            let mut t: c_int = 0;
+            let ok = unsafe { notify_register_check(b"com.apple.system.thermalpressurelevel\0".as_ptr() as *const c_char, &mut t) } == 0;
+            ok.then_some(t)
+        });
+        let Some(t) = tok else { return 0 };
+        let mut v: u64 = 0;
+        if unsafe { notify_get_state(t, &mut v) } == 0 { v } else { 0 }
+    }
+    #[cfg(not(target_os = "macos"))]
+    pub fn thermal_level() -> u64 {
+        0
+    }
+
+    /// Portatile che va a batteria (Windows). Su macOS conta la temperatura; altrove false.
+    #[cfg(windows)]
+    pub fn on_battery() -> bool {
+        #[repr(C)]
+        #[derive(Default)]
+        struct Sps {
+            ac: u8,
+            flag: u8,
+            percent: u8,
+            saver: u8,
+            life: u32,
+            full: u32,
+        }
+        extern "system" {
+            fn GetSystemPowerStatus(s: *mut Sps) -> i32;
+        }
+        let mut s = Sps::default();
+        // ac 0 = scollegato dalla corrente; flag 128 = nessuna batteria (computer fisso), 255 = sconosciuto
+        unsafe { GetSystemPowerStatus(&mut s) != 0 && s.ac == 0 && s.flag != 128 && s.flag != 255 }
+    }
+    #[cfg(not(windows))]
+    pub fn on_battery() -> bool {
+        false
+    }
+
+    /// Core performance di un Mac con Apple Silicon (None altrove o se il sistema non lo dice).
+    #[cfg(target_os = "macos")]
+    pub fn performance_cores() -> Option<usize> {
+        use std::os::raw::{c_char, c_int, c_void};
+        extern "C" {
+            fn sysctlbyname(name: *const c_char, oldp: *mut c_void, oldlenp: *mut usize, newp: *mut c_void, newlen: usize) -> c_int;
+        }
+        let mut v: c_int = 0;
+        let mut len = std::mem::size_of::<c_int>();
+        let ok = unsafe {
+            sysctlbyname(b"hw.perflevel0.physicalcpu\0".as_ptr() as *const c_char, &mut v as *mut c_int as *mut c_void, &mut len, std::ptr::null_mut(), 0)
+        } == 0;
+        // con un solo tipo di core (Mac Intel) non ci sono core a basso consumo da escludere: si usano tutti
+        let total = std::thread::available_parallelism().map_or(0, |n| n.get());
+        (ok && v > 0 && (v as usize) < total).then_some(v as usize)
+    }
+    #[cfg(not(target_os = "macos"))]
+    pub fn performance_cores() -> Option<usize> {
+        None
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn urgent_work_and_fast_machines_never_wait() {
+            let t = Duration::from_secs(2);
+            assert_eq!(rest(true, 3.0, t), None, "il tratto vicino alla testina non aspetta mai");
+            assert_eq!(rest(false, 0.0, t), None, "macchina alla corrente e fresca: nessuna pausa");
+            assert_eq!(rest(false, 1.0, t), Some(Duration::from_secs(2)));
+            assert_eq!(rest(false, 3.0, t), Some(Duration::from_secs(6)));
+            assert_eq!(rest(false, 50.0, t), Some(Duration::from_secs(20)), "pausa massima 20 s");
+            assert_eq!(factor(true), 0.0, "con la GPU sempre a piena velocita'");
+        }
     }
 }
 
