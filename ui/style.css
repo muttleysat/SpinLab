@@ -1260,7 +1260,7 @@ body.ultrawide #pads { flex: none; grid-template-rows: repeat(2, 64px); } body.u
    SKIN — scelta in Impostazioni → INTERFACCIA. Ogni skin ridefinisce i token dei fondi e i materiali; il colore d'accento arriva
    dal tema (che parte dal colore della skin). DARK CLUB e' l'aspetto di base: non ha regole qui.
    ================================================================================================================ */
-.skinsel { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 10px; margin: 6px 0 14px; }
+.skinsel { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 220px)); gap: 10px; margin: 6px 0 14px; }
 .skincard { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 10px; }
 .skincard b { font-size: 13px; } .skincard small { color: var(--dim); font-size: 10.5px; line-height: 1.3; }
 .skincard span { display: flex; gap: 3px; margin-top: 4px; } .skincard span i { flex: 1; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
@@ -1462,3 +1462,114 @@ body.view-lib #drumPads, body.ultrawide #drumPads { grid-auto-rows: 44px; }
 .colsplit::after { content: ""; position: absolute; left: 4px; top: 10%; bottom: 10%; width: 2px; border-radius: 2px; background: var(--sl-purple-bright, var(--accent)); opacity: 0; transition: opacity .15s; }
 .colsplit:hover::after, .colsplit.on::after { opacity: .7; }
 .colsplit[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- NEON SUNSET: notte anni '80, neon rosa e ciano, tramonto e palme
+   (dal pacchetto grafico: pannelli quasi neri con bordi neon, piatti con anello rosa/ciano, hot cue colorati, CUE giallo e PLAY verde) */
+body.skin-neon {
+  --sl-bg-deep: #08060d; --sl-bg-panel: #0f0c17; --sl-bg-surface: #1a1526; --sl-bg-raised: #241d33;
+  --sl-grad-app: linear-gradient(180deg, #0c0914 0%, #07050b 100%);
+  --sl-grad-panel: linear-gradient(180deg, #13101d 0%, #0c0a13 100%);
+  --sl-grad-raised: linear-gradient(180deg, #241d33 0%, #15111f 100%);
+  --sl-border-panel: 1px solid #ff2eb666; --sl-border-ctl: 1px solid #ff2eb699;
+  --line: #2a2138; --line2: #3d3052; --text: #f6f0ff; --dim: #b8a9cf; --card: #110d19;
+  --nn-pink: #ff2eb6; --nn-cyan: #00e1ff; --nn-violet: #8a2be2; --nn-blue: #2ea6ff; --nn-sun: #ff6a00; --nn-cue: #ffcc00; --nn-play: #00ff6a; --nn-red: #ff3b3b;
+  --nn-edge: 1px solid color-mix(in srgb, var(--nn-pink) 55%, transparent);
+  --nn-glow: 0 0 0 1px color-mix(in srgb, var(--nn-pink) 18%, transparent), 0 0 14px color-mix(in srgb, var(--nn-pink) 22%, transparent);
+}
+/* barra in alto piu' alta: il tramonto con le palme sopra, i menu sotto (come nel pacchetto) */
+/* +32 px di altezza: fitUI ne tiene conto (NEON_TOP), quindi l'interfaccia si scala un poco invece di schiacciare deck e pannelli */
+body.skin-neon #app { grid-template-rows: 76px minmax(500px, 57fr) minmax(390px, 43fr); }
+body.skin-neon.view-lib #app { grid-template-rows: 76px 190px minmax(300px, 1fr); }
+body.skin-neon.ultrawide #app { grid-template-rows: 76px minmax(500px, 57fr) minmax(0, 43fr); }
+body.skin-neon #top { position: relative; align-items: flex-end; padding-bottom: 6px; border-bottom: 1px solid var(--nn-pink);
+  background: linear-gradient(180deg, rgba(8,6,13,0) 0%, rgba(8,6,13,.08) 45%, rgba(8,6,13,.5) 100%),
+    url(assets/skins/neon_sunset.jpg) center 58% / 100% auto no-repeat, #0b0812;
+  box-shadow: 0 1px 14px color-mix(in srgb, var(--nn-pink) 45%, transparent); }
+body.skin-neon #top .brand { position: absolute; left: 14px; top: 6px; font-size: 22px; font-weight: 700; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+body.skin-neon #top .brand img { width: 30px; height: 30px; filter: drop-shadow(0 0 6px var(--nn-pink)); }
+body.skin-neon #top .brand::after { content: "NEON SUNSET"; position: absolute; left: 40px; top: 27px; font-size: 10px; font-style: italic; font-weight: 800;
+  letter-spacing: 1.5px; color: var(--nn-pink); text-shadow: 0 0 6px var(--nn-pink), 0 1px 2px #000; white-space: nowrap; }
+/* pannelli: quasi neri, bordo neon rosa sottile con alone */
+body.skin-neon :is(#side, #browser, #rpanel, #mixer, .deck) { background: var(--sl-grad-panel); border: var(--nn-edge); border-radius: 12px; box-shadow: var(--nn-glow), inset 0 1px 0 rgba(255,255,255,.04); }
+body.skin-neon .card, body.skin-neon .stcol, body.skin-neon .fxbox { background: linear-gradient(180deg, #16121f, #0f0c16); border: 1px solid #2e2440; border-radius: 9px; }
+/* CUE giallo e PLAY verde: quadrati con alone */
+body.skin-neon .deck .rbtn.cue, body.skin-neon .deck .rbtn.cue:hover { border-radius: 10px; color: var(--nn-cue); border: 2px solid var(--nn-cue); background: #120e08;
+  box-shadow: 0 0 7px color-mix(in srgb, var(--nn-cue) 60%, transparent), inset 0 0 10px color-mix(in srgb, var(--nn-cue) 22%, transparent); }
+body.skin-neon .deck .rbtn.cue.on, body.skin-neon .deck .rbtn.cue:active { background: color-mix(in srgb, var(--nn-cue) 30%, #120e08); }
+body.skin-neon .deck .rbtn.play, body.skin-neon .deck .rbtn.play:hover { border-radius: 10px; color: var(--nn-play); border: 2px solid var(--nn-play); background: #08120b;
+  box-shadow: 0 0 7px color-mix(in srgb, var(--nn-play) 55%, transparent), inset 0 0 10px color-mix(in srgb, var(--nn-play) 20%, transparent); }
+body.skin-neon .deck .rbtn.play.on { color: #eafff0; background: color-mix(in srgb, var(--nn-play) 35%, #08120b); box-shadow: 0 0 9px var(--nn-play), inset 0 0 14px color-mix(in srgb, var(--nn-play) 45%, transparent); }
+/* forme d'onda, libreria e dettagli */
+body.skin-neon .wv > canvas { background: #07050b; border-color: #2a2138; }
+body.skin-neon .meter.vert { border-color: #2a2138; }
+body.skin-neon #search::placeholder { color: color-mix(in srgb, var(--nn-pink) 80%, #fff); }
+body.skin-neon .stars i.on, body.skin-neon .stars { color: #b05cff; }
+body.skin-neon tbody tr.sel { background: linear-gradient(90deg, color-mix(in srgb, var(--nn-pink) 28%, transparent), transparent); box-shadow: inset 0 0 0 1px var(--nn-pink); }
+body.skin-neon .art { background: linear-gradient(180deg, #ff4fae, #c41f78); color: #fff; border-color: var(--nn-pink); box-shadow: 0 0 10px color-mix(in srgb, var(--nn-pink) 50%, transparent); }
+body.skin-neon #nav button.on { border-bottom-color: var(--nn-pink); }
+body.skin-neon .ptabs button.on { color: #fff; background: transparent; border-bottom: 2px solid var(--nn-pink); box-shadow: 0 6px 10px -8px var(--nn-pink); }
+body.skin-neon .tn.on, body.skin-neon .plitem.on { background: linear-gradient(90deg, #19c8ff, #1590c8); color: #fff; }
+body.skin-neon :is(.deck, #mixer) select { background: #110d19; color: #fff; border-color: color-mix(in srgb, var(--nn-pink) 65%, transparent); }
+/* i tasti delle schede e della barra in alto restano senza riquadro */
+body.skin-neon :is(#nav button, .ptabs button) { box-shadow: none; text-shadow: none; }
+/* pannello STEMS piu' compatto (i tasti con il bordo neon sono un poco piu' alti): niente sovrapposizione con il riquadro FX; se la
+   finestra e' molto bassa il pannello scorre invece di finire sotto il riquadro */
+body.skin-neon #pn-stems { overflow: hidden auto; }
+body.skin-neon #pn-stems .stcol { padding-top: 6px; padding-bottom: 6px; row-gap: 4px; }
+body.skin-neon #pn-stems .presets { margin-top: 6px; }
+body.skin-neon #pn-stems .presets button { padding: 4px 0; }
+/* barra in alto: i gruppi (CPU, orologio, cuffie, master) e i tasti sono di vetro fumé sopra il tramonto, senza riquadri neri;
+   le scritte hanno un'ombra per restare leggibili sul cielo chiaro */
+body.skin-neon #top :is(.cpu, .clock, .hp, .mst) { background: rgba(14,7,26,.34); border: 1px solid color-mix(in srgb, var(--nn-pink) 55%, transparent);
+  -webkit-backdrop-filter: blur(6px) saturate(1.25); backdrop-filter: blur(6px) saturate(1.25); box-shadow: 0 0 8px color-mix(in srgb, var(--nn-pink) 28%, transparent); }
+body.skin-neon #top button:not(#nav button) { background: rgba(14,7,26,.38); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+body.skin-neon #top .cpu i { background: rgba(0,0,0,.35); }
+body.skin-neon #top#top :is(.cpu, .clock, .hp, .mst, .hpb button, .mbtn, .vsel, .knobwrap, button) { text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.85); }
+body.skin-neon #top#top #nav button { text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.9); }
+body.skin-neon #top#top :is(.mbtn.on, .hpb button.on) { background: linear-gradient(180deg, #ff4fae, #d0207f); border-color: #ff7cc4; }
+body.skin-neon #top#top .vsel { background: rgba(14,7,26,.45); border-color: color-mix(in srgb, var(--nn-pink) 55%, transparent); }
+/* ---- Neon Sunset, dettagli dei controlli (pacchetto "Control Details": stati, livelli di luce, palette) ---- */
+/* tasti, quattro stati: a riposo bordo neon tenue senza alone; al passaggio si accendono (contorno + alone); attivi pieni rosa;
+   premuti magenta scuro. Luce a livelli: contorno, riempimento sfumato, alone morbido */
+body.skin-neon button { background: linear-gradient(180deg, #1c1626, #110d18); border: 1px solid color-mix(in srgb, var(--nn-pink) 50%, #5a5068); color: #fff; font-weight: 700;
+  border-radius: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.6); text-shadow: none; transition: box-shadow .12s, border-color .12s, background .12s; }
+body.skin-neon button:hover { border-color: var(--nn-pink); background: linear-gradient(180deg, #24152f, #160c1f);
+  box-shadow: 0 0 6px var(--nn-pink), 0 0 16px color-mix(in srgb, var(--nn-pink) 45%, transparent), inset 0 0 8px color-mix(in srgb, var(--nn-pink) 30%, transparent); }
+body.skin-neon button:active { border-color: var(--nn-pink); background: linear-gradient(180deg, #4a0f40, #2a0826); box-shadow: inset 0 2px 8px rgba(0,0,0,.6), 0 0 8px color-mix(in srgb, var(--nn-pink) 50%, transparent); }
+body.skin-neon :is(.rbtn2.on, .mbtn.on, #tgt button.on, .chip2.on, .prow .chip2.on, .presets button.on, .pbtn.qb.on, .loopc .lsz.on, .hpb button.on, .pbtn.br.on, .pbtn.bl.on, .stcol .ms button.on) {
+  color: #fff; border-color: #ff8ad6; background: linear-gradient(180deg, #ff5cc8 0%, var(--nn-pink) 45%, #c41f8c 100%);
+  box-shadow: 0 0 8px var(--nn-pink), 0 0 20px color-mix(in srgb, var(--nn-pink) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+/* tasti di comando del deck (SYNC, KEY, QUANT, LOAD, loop): bordo neon rosa sempre acceso, come nel pacchetto */
+body.skin-neon :is(.deck, #mixer) button:not(.on):not(.rbtn):not(:hover) { border-color: var(--nn-pink); box-shadow: 0 0 6px color-mix(in srgb, var(--nn-pink) 50%, transparent), inset 0 0 6px color-mix(in srgb, var(--nn-pink) 18%, transparent); }
+/* hot cue: progressione magenta -> viola -> blu -> ciano; pieni, numero bianco, bordo chiaro e alone. Vuoti: stesso colore piu' spento */
+body.skin-neon .deck .hcgrid button:nth-child(1) { --hc: #ff2eb6; } body.skin-neon .deck .hcgrid button:nth-child(2) { --hc: #ef2cc6; }
+body.skin-neon .deck .hcgrid button:nth-child(3) { --hc: #d22fd6; } body.skin-neon .deck .hcgrid button:nth-child(4) { --hc: #a93ae4; }
+body.skin-neon .deck .hcgrid button:nth-child(5) { --hc: #8a2be2; } body.skin-neon .deck .hcgrid button:nth-child(6) { --hc: #4f58ff; }
+body.skin-neon .deck .hcgrid button:nth-child(7) { --hc: #2ea6ff; } body.skin-neon .deck .hcgrid button:nth-child(8) { --hc: #00e1d8; }
+body.skin-neon .deck .hcgrid button { color: #fff; font-size: 15px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--hc) 70%, #fff 10%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 55%, #1a1024), color-mix(in srgb, var(--hc) 30%, #0b0812));
+  box-shadow: 0 0 5px color-mix(in srgb, var(--hc) 40%, transparent), inset 0 1px 0 rgba(255,255,255,.12); }
+body.skin-neon .deck .hcgrid button.set { border-color: color-mix(in srgb, var(--hc) 55%, #fff);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 70%, #fff) 0%, var(--hc) 38%, color-mix(in srgb, var(--hc) 75%, #000) 100%);
+  box-shadow: 0 0 8px var(--hc), 0 0 18px color-mix(in srgb, var(--hc) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.45); text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+body.skin-neon .deck .hcgrid button:hover { box-shadow: 0 0 10px var(--hc), 0 0 22px color-mix(in srgb, var(--hc) 55%, transparent); }
+body.skin-neon .deck .hcgrid button.act { box-shadow: 0 0 14px var(--hc), 0 0 30px var(--hc); }
+/* manopole: piano in metallo scuro spazzolato, bordo cromato, indice bianco; anello di luce che segue il valore: ciano, poi magenta
+   sui valori alti, rosso in cima (clip). Al passaggio e mentre si gira l'alone diventa blu (l'anello mostra sempre il valore) */
+body.skin-neon .knob {
+  background: conic-gradient(from 225deg, transparent 0 calc(var(--p) * 270deg), #241d33 0 270deg, transparent 0),
+    conic-gradient(from 225deg, var(--nn-cyan) 0deg, var(--nn-cyan) 175deg, var(--nn-pink) 228deg, var(--nn-red) 264deg, var(--nn-red) 270deg, transparent 0);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--nn-cyan) 75%, transparent)); transition: filter .12s; }
+body.skin-neon .knob:hover, body.skin-neon .knob.drag { filter: drop-shadow(0 0 3px var(--nn-blue)) drop-shadow(0 0 8px color-mix(in srgb, var(--nn-blue) 65%, transparent)); }
+body.skin-neon .knob::before { inset: 4px; border: 0; background: url(assets/skins/neon_knob.png) center / cover no-repeat; box-shadow: 0 0 0 1px #07050b, 0 3px 8px rgba(0,0,0,.9); }
+body.skin-neon .knob::after { background: #ffffff; width: 3px; box-shadow: 0 0 4px rgba(255,255,255,.8); }
+/* fader: binario scuro con le tacche; cappuccio in metallo con la striscia di luce rosa, ciano mentre si trascina; al passaggio il
+   binario si illumina di rosa */
+body.skin-neon .fader .ftrack { background: #05040a; box-shadow: inset 0 1px 3px #000, 0 0 0 1px #2a2138; transition: box-shadow .12s, background .12s; }
+body.skin-neon .fader:hover .ftrack { background: color-mix(in srgb, var(--nn-pink) 55%, #05040a); box-shadow: 0 0 8px var(--nn-pink), 0 0 0 1px var(--nn-pink); }
+body.skin-neon .fader .fcap { background: url(assets/skins/neon_fcap.png) center / 100% 100% no-repeat; border-radius: 6px; box-shadow: 0 5px 10px rgba(0,0,0,.8), 0 0 8px color-mix(in srgb, var(--nn-pink) 35%, transparent); }
+body.skin-neon .fader.h .fcap { background-image: url(assets/skins/neon_fcap_v.png); }
+body.skin-neon .fader:active .fcap { background-image: url(assets/skins/neon_fcap_on.png); box-shadow: 0 5px 10px rgba(0,0,0,.8), 0 0 10px color-mix(in srgb, var(--nn-cyan) 55%, transparent); }
+body.skin-neon .fader.h:active .fcap { background-image: url(assets/skins/neon_fcap_on_v.png); }
+body.skin-neon .fader:active .ftrack { background: color-mix(in srgb, var(--nn-cyan) 55%, #05040a); box-shadow: 0 0 8px var(--nn-cyan), 0 0 0 1px var(--nn-cyan); }
+body.skin-neon .fader .fcap::before, body.skin-neon .fader .fcap::after { display: none; }

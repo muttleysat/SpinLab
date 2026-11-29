@@ -2,6 +2,26 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 0.3.0 — 29 November 2026
+
+### Beatgrid and sampler
+- **Beatgrid identical to openDJ's** (marker grid, octave choice and genre tempos); edited grids and modes are saved.
+- **Sampler with a bank of 8 pads per deck**: in sync each bank follows the tempo and bar of its own deck, so the same sample stays in time with two tracks at different BPMs. Loops enter at the right point of the bar.
+
+### Drums
+- **ADSR envelope and reverse** for each pad, several samples loaded at once.
+- Pads triggered with the mouse or keyboard no longer wait for the interface; the **Release** knob now works.
+
+### Stems
+- **Separation adapts to the computer**: the part about to be heard always runs at full speed; the rest of the track slows down only on battery or when a Mac heats up (macOS thermal pressure). On Apple Silicon only the performance cores are used. Fast machines and GPUs are not slowed down.
+
+### Interface
+- New **Neon Sunset** skin: 1980s night, pink and cyan neon, sunset with palm trees in the top bar, platters with a flowing multicolour neon light, chrome knobs with a light ring that follows the value, coloured hot cues.
+- **Platters and waveforms move smoothly**: the displayed position never goes backwards during playback (before, platters slowed down, stepped back and jumped).
+- Dark Club: the **tonearm** always fits next to the platter.
+- Library: adjustable columns; **Edit tags and info…** in the right-click menu.
+- App icon with transparent corners.
+
 ## 0.2.0 — 26 November 2026
 
 Compared with 0.1.1 (31 October 2026, the test release for automatic updates). First version for **macOS** too (Apple Silicon).

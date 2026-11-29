@@ -522,6 +522,7 @@ window.SL_I18N_EN = {
     ": su questo PC il tempo reale non regge, prepara gli stem prima (clic destro sul brano → Crea stem). I brani già preparati si caricano subito.": ": real time is too slow on this PC, prepare the stems beforehand (right click on the track → Create stems). Tracks already prepared load instantly.",
     "+ Altro": "+ Another",
     "Grafite, alluminio e luci viola": "Graphite, aluminium and purple lights",
+    "Notte anni '80: neon rosa e ciano, tramonto e palme": "1980s night: pink and cyan neon, sunset and palm trees",
     "Metallo scuro, griglie forate, luci ambra": "Dark metal, perforated grilles, amber lights",
     "Alluminio spazzolato, tasti crema, accenti rossi": "Brushed aluminium, cream buttons, red accents",
     "vuoto": "empty",

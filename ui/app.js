@@ -65,7 +65,7 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 /* adattamento alla finestra: la grafica e' disegnata per BASE_W x BASE_H e si scala in blocco per riempire la finestra,
    rimpicciolendosi se e' piu' piccola (o lo zoom di Windows e' alto) e ingrandendosi se e' piu' grande (schermo pieno, 1440p, 4K) */
-const BASE_W = 1240, BASE_H = 940, MAX_K = 3;
+const BASE_W = 1240, BASE_H = 940, MAX_K = 3, NEON_TOP = 32;
 let uiK = 1;
 /* interfaccia (docs/design/ux-mobile.md). Sul telefono si sceglie un'interfaccia per orientamento, col pulsante MODO o in
    Impostazioni > INTERFACCIA: in verticale A Stack (stack), C Focus (focus), D Mappa (spaces); in orizzontale B Cockpit (proto, coi piatti),
@@ -121,7 +121,9 @@ function fitUI() {
   UI_MOBILE.forEach((m) => document.body.classList.toggle("m-" + m, lay === m));
   setVWave(lay === "desktop" && vwOn);
   document.body.classList.toggle("vw-ok", lay === "desktop");
-  uiK = ck || mob ? 1 : Math.min(MAX_K, innerHeight / BASE_H, innerWidth / BASE_W);
+  // la skin Neon Sunset ha la barra in alto piu' alta (il tramonto): si scala sull'altezza in piu' invece di schiacciare i deck
+  const baseH = BASE_H + (document.body.classList.contains("skin-neon") ? NEON_TOP : 0);
+  uiK = ck || mob ? 1 : Math.min(MAX_K, innerHeight / baseH, innerWidth / BASE_W);
   // monitor ultrawide (32:9, 21:9 molto largo): deck e mixer a sinistra nelle proporzioni di sempre, libreria e pannelli a destra a tutta
   // altezza. Sui monitor tradizionali (fino a 2,4:1) non cambia nulla.
   const uw = lay === "desktop" && innerWidth / Math.max(1, innerHeight) >= 2.4;
@@ -211,6 +213,7 @@ const THEME_DEFAULT = "#b780ff";
 const SKINS = {
   club: { name: "Dark Club", desc: "Grafite, alluminio e luci viola", base: "#b780ff", tones: { deep: "#4a3a70", primary: "#7a52b8", bright: "#b780ff", hi: "#e6d9ff" }, sw: ["#0b0d12", "#1f2330", "#7a52b8", "#b780ff", "#e6d9ff"] },
   industrial: { name: "Industrial", desc: "Metallo scuro, griglie forate, luci ambra", base: "#ff8c00", tones: { deep: "#5a3200", primary: "#c46a00", bright: "#ff8c00", hi: "#ffc140" }, sw: ["#0b0d10", "#1b1f24", "#2a3037", "#444b53", "#ff8c00", "#ffc140"] },
+  neon: { name: "Neon Sunset", desc: "Notte anni '80: neon rosa e ciano, tramonto e palme", base: "#ff2eb6", tones: { deep: "#4a0f40", primary: "#c41f8c", bright: "#ff2eb6", hi: "#ffd1f0" }, sw: ["#120a1f", "#ff2eb6", "#8a2be2", "#2ea6ff", "#00e1ff", "#ffcc00"] },
   retro: { name: "Retro Hardware", desc: "Alluminio spazzolato, tasti crema, accenti rossi", base: "#c82828", tones: { deep: "#4a0e0e", primary: "#9c1d1d", bright: "#d33131", hi: "#ede6d7" }, sw: ["#1a1a1a", "#3a3a3a", "#c4c4b9", "#ede6d7", "#c82828", "#ffb300"] },
 };
 let SKIN = { id: "club", ...SKINS.club };
@@ -236,7 +239,8 @@ function applyTheme() {
   Object.assign(TH, t, { rgb: hexRgb(t.bright).join(","), rgbHi: hexRgb(t.hi).join(","), rgbPri: hexRgb(t.primary).join(",") });
   [["--sl-purple-deep", t.deep], ["--sl-purple-primary", t.primary], ["--sl-purple-bright", t.bright], ["--sl-purple-highlight", t.hi],
    ["--accent", t.bright], ["--d1", t.bright], ["--d2", t.bright]].forEach(([k, v]) => root.setProperty(k, v));
-  PAL[0] = PAL[1] = SKIN.id === "retro" ? { c: t.bright, lo: "#8a8273", mid: "#d8d0bd", hi: "#ffffff" } : { c: t.bright, lo: t.primary, mid: t.bright, hi: t.hi };
+  PAL[0] = PAL[1] = SKIN.id === "retro" ? { c: t.bright, lo: "#8a8273", mid: "#d8d0bd", hi: "#ffffff" }
+    : SKIN.id === "neon" ? { c: t.bright, lo: "#00e1ff", mid: t.bright, hi: "#ff6a00" } : { c: t.bright, lo: t.primary, mid: t.bright, hi: t.hi };
   [t.deep, mixHex(t.deep, t.primary, 0.33), mixHex(t.deep, t.primary, 0.66), t.primary, mixHex(t.primary, t.bright, 0.4), mixHex(t.primary, t.bright, 0.7), t.bright, mixHex(t.bright, t.hi, 0.5)].forEach((c, k) => (HC[k] = c));
   // al primo avvio deck e riferimenti non esistono ancora (sono dichiarati piu' sotto): si aggiornano solo ai cambi successivi
   try { decks.forEach((d) => { d.zt = null; d.over = null; }); if (DK[0]) { buildTargets(); setTarget(target); } } catch (e) {}
@@ -250,6 +254,7 @@ function applySkin(id) {
   try { localStorage.setItem("spinlab.skin", id); localStorage.removeItem("spinlab.theme"); localStorage.removeItem("spinlab.theme.custom"); } catch (e) {}
   try { decks.forEach((d) => { d.tex = null; d.retro = null; }); } catch (e) {}
   applyTheme();
+  fitUI();
   window.dispatchEvent(new Event("spinlab-skin"));
 }
 const REV_SEC = 1.8; // un giro del piatto (33 giri e 1/3 al minuto)
@@ -506,8 +511,9 @@ function bindDeck(i) {
   });
   // piatto: la posizione segue l'angolo del puntatore (un giro = 1,8 s, come un 33 giri), anche all'indietro: scratch
   scrubber(D.plat, (e) => {
-    const rc = D.plat.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
-    const R = Math.min(rc.width, rc.height) * 0.47, dx = e.clientX - cx, dy = e.clientY - cy;
+    // centro e raggio del piatto come disegnati (con il braccio il piatto puo' essere piu' piccolo e spostato a sinistra)
+    const rc = D.plat.getBoundingClientRect(), cx = rc.left + rc.width * (d.platGeo?.cx ?? 0.5), cy = rc.top + rc.height / 2;
+    const R = rc.width * (d.platGeo?.r ?? Math.min(rc.width, rc.height) * 0.47 / rc.width), dx = e.clientX - cx, dy = e.clientY - cy;
     if (Math.hypot(dx, dy) > R) return null;
     return { cx, cy, last: Math.atan2(dy, dx), pos: currentPos(i) };
   }, (e, s) => {
@@ -930,7 +936,15 @@ function drawPlatter(i, pos) {
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, d = decks[i], s = d.snap;
   const dpr = W / Math.max(1, cv.clientWidth);
   g.clearRect(0, 0, W, H);
-  const R = Math.min(W, H) * 0.47, cx = W / 2, cy = H / 2, TAU = Math.PI * 2;
+  let R = Math.min(W, H) * 0.47, cx = W / 2;
+  const cy = H / 2, TAU = Math.PI * 2;
+  // Dark Club: il braccio ha il perno fuori dal piatto, a destra (fino a circa 1,32 raggi dal centro). Se lo spazio e' quasi quadrato
+  // il braccio usciva dal bordo e veniva tagliato: il piatto si rimpicciolisce un poco e si sposta a sinistra quanto basta
+  if (SKIN.id === "club" && cx + 1.32 * R > W - 2 * dpr) {
+    R = Math.min(R, (W - 4 * dpr) / 2.35);
+    cx = Math.min(W / 2, W - 1.32 * R - 2 * dpr);
+  }
+  d.platGeo = { cx: cx / W, r: R / W };
   const ang = (pos / REV_SEC) * TAU, loaded = !!s?.loaded && d.dur > 0;
   const rim = R * 0.955, rv = R * 0.8;                  // bordo cromato fra rim e rv, disco dentro rv
 
@@ -1050,6 +1064,7 @@ function skinImg(name) {
   return SKIN_IMG[name].complete && SKIN_IMG[name].naturalWidth ? SKIN_IMG[name] : null;
 }
 function drawSkinPlatter(g, d, s, R, cx, cy, dpr, ang, loaded, amp, cueOn, scr) {
+  if (SKIN.id === "neon") return drawNeonPlatter(g, d, s, R, cx, cy, dpr, ang, loaded, amp, cueOn, scr);
   const TAU = Math.PI * 2, playing = !!s?.playing, ind = SKIN.id === "industrial";
   const img = skinImg(ind ? "ind_jog" : "retro_jog");
   const ir = R * (ind ? 0.95 : 0.97), hubR = ir * (ind ? 0.27 : 0.2), inner = ir * (ind ? 0.8 : 0.86);   // immagine, mozzo che gira, piatto dentro il bordo
@@ -1094,6 +1109,103 @@ function drawSkinPlatter(g, d, s, R, cx, cy, dpr, ang, loaded, amp, cueOn, scr) 
     g.beginPath(); g.arc(cx, cy, cr, 0, TAU); g.stroke(); g.restore();
     if (scr) { g.save(); g.strokeStyle = hi; g.globalAlpha = Math.min(0.8, 0.3 + d.glV * 0.3); g.lineWidth = 2 * dpr; g.beginPath(); g.arc(cx, cy, ir - 1.5 * dpr, 0, TAU); g.stroke(); g.restore(); }
   }
+}
+
+/* NEON SUNSET: piatto del pacchetto grafico (assets/skins/neon_jog.png). Il piatto (anello con le feritoie, mozzo) gira con il brano
+   ma si disegna in toni di grigio; la luce neon e' uno strato a parte che non gira con il disco: le sfumature rosa -> viola -> blu ->
+   ciano scorrono lungo l'anello per conto loro (piu' veloci in play, lente in pausa, ferme senza brano) e un riflesso chiaro le
+   percorre; l'alone esterno segue gli stessi colori. Sotto CUE la luce diventa ambra, nello scratch si accende di piu'. */
+// colori che scorrono nel tubo (il giro si ripete due volte lungo l'anello: si vedono piu' bande insieme)
+const NEON_LIGHT = ["#ff2eb6", "#ff6a00", "#ff2eb6", "#c42fe0", "#8a2be2", "#2ea6ff", "#00e1ff", "#2ea6ff", "#8a2be2", "#ff2eb6"];
+const NEON_CUE = ["#ffcc00", "#ff9a00", "#ffcc00", "#ffe680", "#ffcc00", "#ff9a00", "#ffcc00", "#ffe680", "#ffcc00"];
+let NEON_GRAY = null;
+// versione in grigio dell'immagine del piatto (una volta sola): i colori li mette la luce
+function neonGray(img) {
+  if (NEON_GRAY && NEON_GRAY.img === img) return NEON_GRAY.cv;
+  const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+  try {
+    const d = x.getImageData(0, 0, c.width, c.height), q = d.data;
+    for (let k = 0; k < q.length; k += 4) { const l = Math.max(q[k], q[k + 1], q[k + 2]); q[k] = q[k + 1] = q[k + 2] = l; }
+    x.putImageData(d, 0, 0);
+  } catch (e) { return img; }
+  NEON_GRAY = { img, cv: c };
+  return c;
+}
+function drawNeonPlatter(g, d, s, R, cx, cy, dpr, ang, loaded, amp, cueOn, scr) {
+  const TAU = Math.PI * 2, playing = !!s?.playing, img = skinImg("neon_jog");
+  const ir = R * 0.99, ringIn = ir * 0.8, hubR = ir * 0.2;
+  // fascia colorata: solo la parte esterna dell'anello (con le feritoie); fra questa e il disco resta una cornice di metallo scuro
+  const bandOut = ir * 0.965, bandIn = ir * 0.845;
+  const glow = !loaded ? 0.7 : scr ? Math.min(1.3, 0.85 + d.glV * 0.3) : playing ? 1 : 0.8;
+  // fase della luce: avanza da sola (giri al secondo), indipendente dalla rotazione del disco
+  const now = performance.now(), dt = Math.min(0.1, (now - (d.nlT || now)) / 1000); d.nlT = now;
+  // il flusso scorre sempre (piu' veloce in play, lento in pausa e senza brano); una seconda corrente va al contrario e piu' piano
+  const speed = scr ? 0.45 : playing ? 0.16 : loaded ? 0.07 : 0.05;
+  d.nlPh = ((d.nlPh || 0) + dt * speed) % 1;
+  d.nlPh2 = ((d.nlPh2 || 0) - dt * speed * 0.55 + 1) % 1;
+  const ph = d.nlPh * TAU, ph2 = d.nlPh2 * TAU, cols = cueOn ? NEON_CUE : NEON_LIGHT;
+  const light = (a0, reps = 2) => {
+    if (!g.createConicGradient) return cols[0];
+    const cg = g.createConicGradient(a0, cx, cy), n = cols.length - 1;
+    for (let r = 0; r < reps; r++) cols.forEach((c, k) => cg.addColorStop(Math.min(1, (r + k / n) / reps), c));
+    return cg;
+  };
+  const breath = playing ? 0.9 + 0.1 * Math.sin(now / 1000 * TAU * 0.5) : 1;
+  // alone esterno nei colori della luce (piu' passate sempre piu' larghe e tenui)
+  g.save(); g.strokeStyle = light(ph);
+  [[8, 0.1], [5, 0.2], [2, 0.6]].forEach(([w, a]) => { g.globalAlpha = a * Math.min(1, glow) * breath; g.lineWidth = w * dpr; g.beginPath(); g.arc(cx, cy, bandOut, 0, TAU); g.stroke(); });
+  g.strokeStyle = light(ph2 + 1.3, 3); g.globalAlpha = 0.25 * Math.min(1, glow); g.lineWidth = 5 * dpr; g.beginPath(); g.arc(cx, cy, bandOut, 0, TAU); g.stroke();
+  g.restore();
+  if (!img) { g.fillStyle = "#0b0810"; g.beginPath(); g.arc(cx, cy, ir, 0, TAU); g.fill(); return; }
+  const gray = neonGray(img);
+  // tutto il piatto gira con il brano (anello, disco spazzolato con i suoi riflessi, mozzo): la rotazione si vede anche sul disco
+  const ring = () => { g.beginPath(); g.arc(cx, cy, ir, 0, TAU); g.arc(cx, cy, ringIn, 0, TAU, true); };
+  g.save(); g.beginPath(); g.arc(cx, cy, ir, 0, TAU); g.clip(); g.translate(cx, cy); g.rotate(ang); g.drawImage(gray, -ir, -ir, ir * 2, ir * 2); g.restore();
+  // luce ambientale fissa sul disco (il metallo resta illuminato dall'alto) e riflessi del neon che scorrono sul bordo del disco
+  g.save(); g.beginPath(); g.arc(cx, cy, ringIn, 0, TAU); g.arc(cx, cy, hubR * 1.15, 0, TAU, true); g.clip();
+  if (g.createConicGradient) {
+    const amb = g.createConicGradient(-Math.PI / 2, cx, cy);
+    [[0, .10], [0.12, .02], [0.38, .0], [0.5, .06], [0.62, .0], [0.88, .02], [1, .10]].forEach(([q, al]) => amb.addColorStop(q, `rgba(255,255,255,${al})`));
+    g.globalCompositeOperation = "screen"; g.fillStyle = amb; g.fillRect(cx - ir, cy - ir, ir * 2, ir * 2);
+  }
+  // riflessi del neon: piu' forti vicino all'anello, sfumano verso il centro (tre fasce)
+  g.globalCompositeOperation = "screen"; g.fillStyle = light(ph);
+  [[1, 0.9, 0.3], [0.9, 0.8, 0.16], [0.8, 0.7, 0.07]].forEach(([o, i2, al]) => {
+    g.globalAlpha = al * Math.min(1, glow); g.beginPath(); g.arc(cx, cy, ringIn * o, 0, TAU); g.arc(cx, cy, ringIn * i2, 0, TAU, true); g.fill();
+  });
+  g.globalAlpha = 1;
+  g.restore();
+  // cornice di metallo scuro fra la fascia di luce e il disco, e fuori dalla fascia
+  g.save(); ring(); g.clip(); g.fillStyle = "rgba(14,10,20,.88)";
+  g.beginPath(); g.arc(cx, cy, bandIn, 0, TAU); g.arc(cx, cy, ringIn, 0, TAU, true); g.fill();
+  g.beginPath(); g.arc(cx, cy, ir, 0, TAU); g.arc(cx, cy, bandOut, 0, TAU, true); g.fill(); g.restore();
+  // la luce colora la fascia
+  g.save(); g.beginPath(); g.arc(cx, cy, bandOut, 0, TAU); g.arc(cx, cy, bandIn, 0, TAU, true); g.clip();
+  // moltiplicando, il tubo chiaro prende esattamente il colore della luce e feritoie e metallo scuro restano scuri; poi un velo
+  // dello stesso colore in "screen" fa da bagliore
+  g.globalCompositeOperation = "multiply"; g.fillStyle = light(ph); g.fillRect(cx - ir, cy - ir, ir * 2, ir * 2);
+  g.globalCompositeOperation = "screen"; g.globalAlpha = 0.22 * Math.min(1, glow); g.fillRect(cx - ir, cy - ir, ir * 2, ir * 2);
+  // seconda corrente: stessi colori, altra velocita' e verso; mescolata sul colore del tubo da' il movimento fluido
+  g.globalCompositeOperation = "color"; g.globalAlpha = 0.45; g.fillStyle = light(ph2 + 1.3, 3); g.fillRect(cx - ir, cy - ir, ir * 2, ir * 2);
+  g.globalAlpha = 1;
+  // riflesso che percorre l'anello, in senso opposto alla sfumatura
+  if (g.createConicGradient && loaded) {
+    const sw = g.createConicGradient(-ph * 1.7, cx, cy);
+    [[0, "rgba(255,255,255,0)"], [0.04, "rgba(255,255,255,.55)"], [0.09, "rgba(255,255,255,0)"], [0.5, "rgba(255,255,255,0)"], [0.54, "rgba(255,255,255,.3)"], [0.58, "rgba(255,255,255,0)"], [1, "rgba(255,255,255,0)"]]
+      .forEach(([q, c]) => sw.addColorStop(q, c));
+    g.globalCompositeOperation = "soft-light"; g.globalAlpha = Math.min(1, glow); g.fillStyle = sw; g.fillRect(cx - ir, cy - ir, ir * 2, ir * 2);
+  }
+  // in pausa e senza brano la luce e' piu' bassa
+  if (glow < 1) { g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.fillStyle = `rgba(8,4,14,${(1 - Math.min(1, glow)) * 0.6})`; g.fillRect(cx - ir, cy - ir, ir * 2, ir * 2); }
+  g.restore();
+  // un tocco di colore sul bordo del disco (riflesso della luce sul metallo)
+  g.save(); g.globalAlpha = 0.35 * Math.min(1, glow); g.strokeStyle = light(ph); g.lineWidth = 2 * dpr;
+  g.beginPath(); g.arc(cx, cy, bandIn, 0, TAU); g.stroke(); g.restore();
+  // segno di rotazione sul disco
+  g.save(); g.translate(cx, cy); g.rotate(ang); g.globalAlpha = loaded ? 0.95 : 0.35;
+  g.shadowColor = cueOn ? "#ffcc00" : "#ff2eb6"; g.shadowBlur = 8 * dpr; g.fillStyle = "#ffffff";
+  g.fillRect(-1.5 * dpr, -ringIn * 0.97, 3 * dpr, ringIn * 0.13); g.restore();
 }
 
 /* bordo in alluminio spazzolato (fisso): anello con riflessi angolari, bisello interno ed esterno */
@@ -1222,15 +1334,18 @@ function updateDeckUI(i, s) {
 // su Android al massimo 60 disegni al secondo: lo schermo a 120 Hz raddoppierebbe il lavoro della grafica senza vantaggi visibili
 const FRAME_MIN_MS = /Android/i.test(navigator.userAgent) ? 12 : 0;
 let lastFrame = 0;
-// Posizione per il disegno. La stima da currentPos() riparte a ogni stato ricevuto dal motore, e il ritardo di quella risposta cambia
-// da un poll all'altro: la waveform farebbe un piccolo salto a ogni stato (scatti). Qui la posizione avanza da sola a ogni disegno e
-// viene riportata sulla stima con una correzione dolce; solo uno scostamento grande (salto, loop, scratch) la rimette subito a posto.
+// Posizione per il disegno (forme d'onda e piatti). La stima da currentPos() riparte a ogni stato ricevuto dal motore, e sia il
+// ritardo della risposta sia i blocchi dell'audio (con un buffer ASIO da 1024 campioni il motore avanza a scatti di 21 ms) la fanno
+// oscillare avanti e indietro. Prima la posizione disegnata veniva tirata verso la stima e riallineata di colpo oltre 80 ms: i piatti
+// frenavano, tornavano indietro e scattavano (misurato su un video: da 7 gradi per fotogramma a 1, poi -3, poi +12).
+// Ora avanza sempre in avanti alla velocita' del brano e corregge lo scarto cambiando un poco la velocita' (al massimo il 10%, come il
+// sync fra deck); si rimette subito a posto solo per un salto vero (loop, salto di battuta, hot cue, piu' di 250 ms) o fuori dal play.
 function smoothPos(i) {
   const d = decks[i], s = d.snap, est = currentPos(i), now = performance.now();
-  if (!s || d.scrub != null || !s.playing || s.held || d.vp == null || Math.abs(est - d.vp) > 0.08) { d.vp = est; d.vt = now; return est; }
+  if (!s || d.scrub != null || !s.playing || s.held || d.vp == null || Math.abs(est - d.vp) > 0.25) { d.vp = est; d.vt = now; return est; }
   const dt = Math.min(0.1, (now - d.vt) / 1000); d.vt = now;
-  d.vp += dt * (1 + s.tempo_pct / 100);
-  d.vp += (est - d.vp) * (1 - Math.exp(-dt / 0.12));
+  const err = est - d.vp, k = Math.min(1.1, Math.max(0.9, 1 + err * 2));
+  d.vp += dt * (1 + s.tempo_pct / 100) * k;
   return d.vp;
 }
 // misure per la diagnostica (Ctrl+Maiusc+D): intervallo fra i fotogrammi, tempo di disegno e andata e ritorno con il motore

@@ -2,6 +2,26 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 0.3.0 — 29 novembre 2026
+
+### Beatgrid e campionatore
+- **Beatgrid identica a quella di openDJ** (griglia a marker, scelta dell'ottava e tempi dei generi); si salvano le griglie modificate e la modalita'.
+- **Campionatore con un banco di 8 pad per deck**: in sync ogni banco segue tempo e battuta del suo deck, quindi lo stesso campione resta a tempo con due brani a BPM diversi. I loop entrano al punto giusto della battuta.
+
+### Batteria
+- **Inviluppo ADSR e suono al contrario** per ogni pad, caricamento di piu' campioni insieme.
+- I colpi dati con il mouse o con la tastiera non aspettano piu' l'interfaccia; la manopola **Release** ora funziona.
+
+### Stem
+- **La separazione si regola da sola secondo il computer**: il tratto che si sta per sentire va sempre alla massima velocita'; il resto del brano rallenta solo a batteria o quando un Mac si scalda (pressione termica di macOS). Sui Mac con Apple Silicon si usano solo i core performance. Computer veloci e GPU non vengono rallentati.
+
+### Interfaccia
+- Nuova skin **Neon Sunset**: notte anni '80, neon rosa e ciano, tramonto con le palme nella barra in alto, piatti con una luce neon multicolore che scorre, manopole cromate con l'anello di luce che segue il valore, hot cue colorati.
+- **Piatti e forme d'onda si muovono in modo fluido**: la posizione disegnata non torna mai indietro durante la riproduzione (prima i piatti frenavano, arretravano e scattavano).
+- Dark Club: il **braccio del giradischi** sta sempre accanto al piatto.
+- Libreria: colonne regolabili; **Modifica tag e informazioni…** nel menu del tasto destro.
+- Icona dell'app con gli angoli trasparenti.
+
 ## 0.2.0 — 26 novembre 2026
 
 Rispetto alla 0.1.1 (31 ottobre 2026, la versione di prova dell'aggiornamento automatico). Prima versione anche per **macOS** (Apple Silicon).
