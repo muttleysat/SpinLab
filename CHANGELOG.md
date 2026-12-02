@@ -15,6 +15,9 @@
 ### Stems
 - **Separation adapts to the computer**: the part about to be heard always runs at full speed; the rest of the track slows down only on battery or when a Mac heats up (macOS thermal pressure). On Apple Silicon only the performance cores are used. Fast machines and GPUs are not slowed down.
 
+### macOS
+- The installer contains everything: stem model, beat models, FFmpeg and the **MP3 encoder** (LAME), so **MP3 recording works on Mac** without installing anything else. The app is signed as a whole, so macOS no longer reports it as damaged; the first launch only needs **Open Anyway** in Privacy & Security.
+
 ### Interface
 - New **Neon Sunset** skin: 1980s night, pink and cyan neon, sunset with palm trees in the top bar, platters with a flowing multicolour neon light, chrome knobs with a light ring that follows the value, coloured hot cues.
 - **Platters and waveforms move smoothly**: the displayed position never goes backwards during playback (before, platters slowed down, stepped back and jumped).

@@ -15,6 +15,9 @@
 ### Stem
 - **La separazione si regola da sola secondo il computer**: il tratto che si sta per sentire va sempre alla massima velocita'; il resto del brano rallenta solo a batteria o quando un Mac si scalda (pressione termica di macOS). Sui Mac con Apple Silicon si usano solo i core performance. Computer veloci e GPU non vengono rallentati.
 
+### macOS
+- L'installer contiene tutto: modello degli stem, modelli dei battiti, FFmpeg e l'**encoder MP3** (LAME), quindi la **registrazione in MP3 funziona su Mac** senza installare altro. L'app e' firmata per intero: macOS non la segnala piu' come danneggiata; al primo avvio basta **Apri comunque** in Privacy e sicurezza.
+
 ### Interfaccia
 - Nuova skin **Neon Sunset**: notte anni '80, neon rosa e ciano, tramonto con le palme nella barra in alto, piatti con una luce neon multicolore che scorre, manopole cromate con l'anello di luce che segue il valore, hot cue colorati.
 - **Piatti e forme d'onda si muovono in modo fluido**: la posizione disegnata non torna mai indietro durante la riproduzione (prima i piatti frenavano, arretravano e scattavano).
