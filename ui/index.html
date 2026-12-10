@@ -310,6 +310,7 @@ SOFTWARE.</pre></details>
     <div class="mmtop"><span>Collegati:</span> <b id="mmPorts">—</b></div>
     <div class="mmtop"><span>Ultimo messaggio:</span> <code id="mmMon">— muovi un controllo —</code></div>
     <div class="mmtop"><span>Uscita LED:</span> <select id="mmOut"></select>
+      <label title="Per i pad delle sezioni del brano: il LED riceve un valore MIDI che dipende dal colore della sezione (la tonalita', da 1 a 127). Serve un controller con pad a colori; la tabella dei colori di ogni modello si regola con le prove sul controller"><input type="checkbox" id="mmLedCol"> LED a colori (sezioni)</label>
       <span title="Quanti messaggi manda il jog per un giro completo del piatto: regola la sensibilità dello scratch">Jog per giro:</span> <input type="number" id="mmJog" min="50" max="8000" value="800"> <button id="mmCal" title="Gira il piatto di un giro intero: l'app conta gli scatti e regola da sola la sensibilità dello scratch">Calibra il jog</button> <button id="mmAnalyze" title="Muovi un controllo per 8 secondi (per esempio il jog, un po' in un senso e un po' nell'altro): mostra i messaggi che manda">Analizza un controllo</button>
       <input id="mmFilter" placeholder="Cerca una funzione…"></div>
     <div class="mmtop"><button id="mmIgnore" title="Per i sensori di tocco (l'encoder che si sfiora prima di cliccarlo): premi qui e poi tocca il sensore. Quel messaggio non comanda più nulla e il Learn lo salta">Ignora un tasto…</button><span>Ignorati:</span> <span id="mmIgnList"></span></div>

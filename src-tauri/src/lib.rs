@@ -13,6 +13,7 @@ mod library;
 #[cfg(not(target_os = "android"))]
 mod midi;
 mod neural;
+mod phrases;
 #[cfg(target_os = "android")]
 #[path = "midi_stub.rs"]
 mod midi;
@@ -168,6 +169,98 @@ fn run_analysis(app: &tauri::AppHandle, lib: &Library, path: &str, data: &[f32],
     }
     emit_progress(app, path, 100);
     a
+}
+
+
+/// Una sezione del brano per l'interfaccia (e come si salva quando l'utente la corregge): inizio e fine in secondi, tipo (decide il
+/// colore), nome (libero) ed energia 1..10.
+#[derive(Serialize, serde::Deserialize, Clone)]
+struct PhraseOut {
+    start: f64,
+    #[serde(default)]
+    end: f64,
+    kind: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    energy: u8,
+}
+
+/// Le sezioni del brano sul deck: quelle corrette dall'utente (salvate nella libreria) o, senza correzioni, quelle dell'analisi
+/// (phrases.rs) dalla griglia attuale e dalla forma d'onda. Si richiede dopo il caricamento e a ogni cambio di griglia.
+#[derive(Serialize)]
+struct PhrasesReply {
+    /// true: corrette a mano (l'analisi automatica non le tocca piu')
+    user: bool,
+    items: Vec<PhraseOut>,
+}
+
+#[tauri::command]
+async fn phrases_get(app: State<'_, App>, lib: State<'_, Arc<Library>>, deck: usize) -> Result<PhrasesReply, String> {
+    let empty = PhrasesReply { user: false, items: vec![] };
+    if deck >= NUM_DECKS {
+        return Ok(empty);
+    }
+    let (path, beats, downbeat, duration) = {
+        let m = app.mixer.lock();
+        let d = &m.decks[deck];
+        let Some(t) = d.track.as_ref() else { return Ok(empty) };
+        let Some(g) = d.grid_info() else { return Ok(empty) };
+        (t.path.clone(), g.beats, g.downbeat, t.duration())
+    };
+    let l = lib.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(mut items) = l.sections_get(&path).and_then(|j| serde_json::from_str::<Vec<PhraseOut>>(&j).ok()) {
+            if !items.is_empty() {
+                items.sort_by(|a, b| a.start.total_cmp(&b.start));
+                let n = items.len();
+                for k in 0..n {
+                    items[k].end = if k + 1 < n { items[k + 1].start } else { duration };
+                    if items[k].name.is_empty() {
+                        items[k].name = items[k].kind.clone();
+                    }
+                }
+                return PhrasesReply { user: true, items };
+            }
+        }
+        let Some(c) = l.analysis_get(&path) else { return PhrasesReply { user: false, items: vec![] } };
+        let items = phrases::detect(&beats, downbeat, &c.wave, duration)
+            .into_iter()
+            .map(|p| PhraseOut { start: p.start, end: p.end, kind: p.kind.name().into(), name: p.kind.name().into(), energy: p.energy })
+            .collect();
+        PhrasesReply { user: false, items }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Salva le sezioni corrette dall'utente per il brano sul deck (la prima parte da 0; ordinate, almeno mezzo secondo l'una
+/// dall'altra). Un elenco vuoto toglie le correzioni e torna all'analisi automatica.
+#[tauri::command]
+fn phrases_save(app: State<'_, App>, lib: State<'_, Arc<Library>>, deck: usize, items: Vec<PhraseOut>) -> Result<(), String> {
+    if deck >= NUM_DECKS {
+        return Err("deck non valido".into());
+    }
+    let path = {
+        let m = app.mixer.lock();
+        m.decks[deck].track.as_ref().map(|t| t.path.clone()).ok_or("nessun brano sul deck")?
+    };
+    if items.is_empty() {
+        lib.sections_delete(&path);
+        return Ok(());
+    }
+    let mut v: Vec<PhraseOut> = items.into_iter().take(64).collect();
+    v.sort_by(|a, b| a.start.total_cmp(&b.start));
+    v.dedup_by(|b, a| b.start - a.start < 0.5);
+    if let Some(f) = v.first_mut() {
+        f.start = 0.0;
+    }
+    for p in v.iter_mut() {
+        p.name = p.name.trim().chars().take(40).collect();
+        p.kind = p.kind.chars().take(20).collect();
+    }
+    lib.sections_put(&path, &serde_json::to_string(&v).map_err(|e| e.to_string())?);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1516,7 +1609,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             load_track, deck_cmd, fx_set, mixer_cmd, pad_load, pad_cmd, get_state, lib_scan, lib_add_files,
-            lib_search, lib_update_tags, lib_remove, playlists, playlist_create, playlist_rename, playlist_delete,
+            lib_search, lib_update_tags, phrases_get, phrases_save, lib_remove, playlists, playlist_create, playlist_rename, playlist_delete,
             playlist_add, playlist_remove, playlist_move, audio_info, audio_set, startup_files, grid_cmd,
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,

@@ -290,13 +290,14 @@ function deckHTML(i) {
     <div class="lcol">
       <div class="card"><div class="ch"><button class="modebtn" data-r="mode" title="Cambia la funzione dei 4 pad: hot cue, beatjump, loop roll, freno/reverse">HOT CUE 1–4 ⌄</button></div>
         <div class="hcgrid">${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<button data-hot="${k}">${k + 1}</button>`).join("")}</div>
+        <div class="secbar" data-r="secbar" hidden><button data-r="secedit" class="chip2" title="Vista di modifica: la forma d'onda si allarga per mostrare piu' sezioni">MODIFICA</button><button data-r="secadd" title="Aggiunge un marker (una nuova sezione) dove si trova la testina">+ MARKER</button><button data-r="secrst" title="Toglie le correzioni e torna alle sezioni dell'analisi automatica">RIPRISTINA</button></div>
         <div class="prow"><button data-r="pdn" title="Valore precedente">‹</button><span class="pv" data-r="pval"></span><button data-r="pup" title="Valore successivo">›</button><button class="chip2" data-r="qbtn" title="QUANTIZE: cue, loop e roll partono sulla griglia dei battiti">Q</button><button class="chip2" data-r="slipbtn" title="SLIP: durante roll, freno e reverse il brano continua in silenzio e al rilascio ti ritrovi dove sarebbe arrivato">SLIP</button></div></div>
       <div class="card loopc"><div class="ch"><span>LOOP</span></div>
         <div class="lr"><button data-loop="halve" title="Dimezza il loop">&lsaquo;</button><button class="lsz" data-r="lsz" title="Attiva o disattiva il loop">4</button><button data-loop="double" title="Raddoppia il loop">&rsaquo;</button></div>
         <div class="io"><button data-loop="in" title="Inizio del loop">IN</button><button data-loop="out" title="Fine del loop (lo attiva)">OUT</button></div></div>
       <div class="transport"><button class="rbtn cue" data-r="cue">CUE</button><button class="rbtn play" data-r="play">${IC.play}</button></div>
     </div>
-    <div class="platter"><canvas class="plat"></canvas>
+    <div class="platter"><canvas class="plat"></canvas><div class="secpanel" data-r="secpanel" hidden></div>
       <button class="pbtn bl an" data-r="anchor" title="ANCHOR: sposta la griglia in modo che il battito più vicino cada esattamente sulla testina">&#9875;</button>
       <button class="pbtn bl" data-r="grid" title="Griglia: AUTO / FISSA / FLESS., dimezza, raddoppia, ripristina">GRID</button>
       <button class="pbtn qb" data-r="qpill" title="QUANTIZE: cue, loop, roll e hot cue si agganciano ai battiti della griglia">QUANT</button>
@@ -351,18 +352,25 @@ function initDecks() {
 /* i 4 pad di ogni deck: etichette e parametro della modalita' scelta */
 function renderPads(i) {
   const d = decks[i], D = DK[i], f = d.frac || ((x) => String(x));
-  const names = { hc0: "HOT CUE 1–8", hc1: "HOT CUE 1–8", jump: "BEAT JUMP", roll: "LOOP ROLL", brake: "FRENO / REV" };
+  const names = { hc0: "HOT CUE 1–8", hc1: "HOT CUE 1–8", jump: "BEAT JUMP", roll: "LOOP ROLL", brake: "FRENO / REV", sec: "SEZIONI" };
+  const sec = d.mode === "sec", pages = Math.max(1, Math.ceil((d.phrases?.length || 0) / 8));
+  if (sec) d.secPage = Math.min(Math.max(0, d.secPage || 0), pages - 1);
+  const secs = [];
+  D.r("secbar").hidden = true;
   D.modebtn.textContent = names[d.mode] + " ⌄";
   const hc = d.mode === "hc0" || d.mode === "hc1";
-  const labels = d.mode === "jump" ? ["◀◀", "◀", "▶", "▶▶"].map((x, k) => x) : d.mode === "roll" ? [1, 2, 4, 8].map((m) => f(d.rollBase * m)) : d.mode === "brake" ? ["BRAKE", "SPIN", "REV", "SLIP"] : [1, 2, 3, 4, 5, 6, 7, 8].map(String);
+  const labels = sec ? [] : d.mode === "jump" ? ["◀◀", "◀", "▶", "▶▶"].map((x, k) => x) : d.mode === "roll" ? [1, 2, 4, 8].map((m) => f(d.rollBase * m)) : d.mode === "brake" ? ["BRAKE", "SPIN", "REV", "SLIP"] : [1, 2, 3, 4, 5, 6, 7, 8].map(String);
+  D.hot[0].parentElement.hidden = sec;
+  renderSecList(i);
   D.hot.forEach((b, k) => {
+    if (sec) { b.hidden = true; return; }
     b.hidden = k >= labels.length; b.textContent = labels[k] ?? ""; b.classList.toggle("sm", !hc && d.mode !== "roll" && d.mode !== "jump" || d.mode === "brake");
     b.title = d.mode === "jump" ? `Salta di ${[-2, -1, 1, 2][k] * d.jumpSize} battiti` : d.mode === "roll" ? `Loop roll di ${labels[k]} battito: tienilo premuto` : d.mode === "brake" ? ["Freno: tieni premuto, il disco si ferma", "Spinback: il disco gira all'indietro e il brano riparte", "Reverse: tieni premuto per andare al contrario", "SLIP acceso/spento"][k] : "Clic: imposta o salta al hot cue · Maiusc+clic o tasto destro: cancella";
   });
   D.qbtn.textContent = hc ? "QUANT" : "Q";
-  D.pdn.hidden = D.pup.hidden = hc; D.pval.hidden = hc; D.slipbtn.hidden = hc || d.mode === "jump";
-  D.pval.textContent = d.mode === "jump" ? `±${f(d.jumpSize)}` : d.mode === "roll" ? `${f(d.rollBase)}` : d.mode === "brake" ? `${d.brakeT.toFixed(1)}s` : "";
-  D.pval.title = d.mode === "jump" ? "Lunghezza del salto in battiti (i pad fanno ±1× e ±2×)" : d.mode === "roll" ? "Lunghezza del primo pad (gli altri sono 2×, 4×, 8×)" : "Durata di freno e spinback";
+  D.pdn.hidden = D.pup.hidden = hc || sec; D.pval.hidden = hc || sec; D.slipbtn.hidden = hc || d.mode === "jump" || sec;
+  D.pval.textContent = sec ? `${(d.secPage || 0) + 1}/${pages}` : d.mode === "jump" ? `±${f(d.jumpSize)}` : d.mode === "roll" ? `${f(d.rollBase)}` : d.mode === "brake" ? `${d.brakeT.toFixed(1)}s` : "";
+  D.pval.title = sec ? "Pagina delle sezioni (8 per pagina)" : d.mode === "jump" ? "Lunghezza del salto in battiti (i pad fanno ±1× e ±2×)" : d.mode === "roll" ? "Lunghezza del primo pad (gli altri sono 2×, 4×, 8×)" : "Durata di freno e spinback";
 }
 function closeRolls(i) { dc(i, "roll_off"); dc(i, "motion_off"); }
 
@@ -424,13 +432,13 @@ function bindDeck(i) {
   // i 4 pad cambiano funzione con il menu del riquadro: hot cue, beatjump, loop roll, freno / reverse
   D.modebtn.onclick = (e) => {
     e.stopPropagation();
-    const set = (m) => () => { d.mode = m; closeRolls(i); renderPads(i); };
-    menu(e, [["Hot cue 1–8", set("hc0")], "-", ["Beat jump", set("jump")], ["Loop roll", set("roll")], ["Freno · spinback · reverse", set("brake")]]);
+    const set = (m) => () => { d.mode = m; closeRolls(i); if (m !== "sec") phEdit(i, false); renderPads(i); };
+    menu(e, [["Hot cue 1–8", set("hc0")], ["Sezioni del brano", set("sec")], "-", ["Beat jump", set("jump")], ["Loop roll", set("roll")], ["Freno · spinback · reverse", set("brake")]]);
   };
   const JUMPS = [0.25, 0.5, 1, 2, 4, 8, 16, 32], ROLLS = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1], BRAKES = [0.3, 0.5, 1, 1.5, 2, 3, 4];
   const step = (arr, cur, dir) => arr[Math.min(arr.length - 1, Math.max(0, arr.findIndex((x) => Math.abs(x - cur) < 1e-9) + dir))];
-  D.pdn.onclick = () => { if (d.mode === "jump") d.jumpSize = step(JUMPS, d.jumpSize, -1); else if (d.mode === "roll") d.rollBase = step(ROLLS, d.rollBase, -1); else if (d.mode === "brake") d.brakeT = step(BRAKES, d.brakeT, -1); renderPads(i); };
-  D.pup.onclick = () => { if (d.mode === "jump") d.jumpSize = step(JUMPS, d.jumpSize, 1); else if (d.mode === "roll") d.rollBase = step(ROLLS, d.rollBase, 1); else if (d.mode === "brake") d.brakeT = step(BRAKES, d.brakeT, 1); renderPads(i); };
+  D.pdn.onclick = () => { if (d.mode === "sec") d.secPage = Math.max(0, (d.secPage || 0) - 1); else if (d.mode === "jump") d.jumpSize = step(JUMPS, d.jumpSize, -1); else if (d.mode === "roll") d.rollBase = step(ROLLS, d.rollBase, -1); else if (d.mode === "brake") d.brakeT = step(BRAKES, d.brakeT, -1); renderPads(i); };
+  D.pup.onclick = () => { if (d.mode === "sec") d.secPage = (d.secPage || 0) + 1; else if (d.mode === "jump") d.jumpSize = step(JUMPS, d.jumpSize, 1); else if (d.mode === "roll") d.rollBase = step(ROLLS, d.rollBase, 1); else if (d.mode === "brake") d.brakeT = step(BRAKES, d.brakeT, 1); renderPads(i); };
   D.qbtn.onclick = () => dc(i, "quantize", d.snap?.quantize ? 0 : 1);
   D.qpill.onclick = () => dc(i, "quantize", d.snap?.quantize ? 0 : 1);
   D.slipbtn.onclick = () => dc(i, "slip", d.snap?.slip ? 0 : 1);
@@ -442,6 +450,9 @@ function bindDeck(i) {
       const slot = k + (m === "hc1" ? 4 : 0);
       if (!down) return;
       if (e?.shiftKey) dc(i, "hotcue_clear", slot); else dc(i, "hotcue", slot);
+    } else if (m === "sec") {
+      // salta all'inizio della sezione (sono sempre su una battuta della griglia)
+      if (down) d.secJump(k);
     } else if (m === "jump") {
       if (down) dc(i, "beatjump", [-2, -1, 1, 2][k] * d.jumpSize);
     } else if (m === "roll") {
@@ -464,18 +475,27 @@ function bindDeck(i) {
     b.addEventListener("pointerdown", (e) => { touch = e.pointerType !== "mouse"; });
     b.addEventListener("contextmenu", (e) => {
       e.preventDefault();
+      if (d.mode === "sec") { const idx = (d.secPage || 0) * 8 + k; if (d.phrases?.[idx]) phMenu(e, i, idx, d.phrases[idx].start); return; }
       if (d.mode !== "hc0" && d.mode !== "hc1") return;
       const slot = k + (d.mode === "hc1" ? 4 : 0), clear = () => dc(i, "hotcue_clear", slot);
       if (touch) menu(e, [[`Elimina hot cue ${slot + 1}`, clear]]); else clear();
     });
   });
+  // salta all'inizio della k-esima sezione; secStep: alla successiva (1) o all'inizio di questa / alla precedente (-1)
+  d.secJump = (k) => { const p = d.phrases?.[(d.secPage || 0) * 8 + k]; if (p) dc(i, "seek", p.start); };
+  d.secStep = (dir) => {
+    const ph = d.phrases || [], cur = currentPos(i);
+    const t = dir > 0 ? ph.find((p) => p.start > cur + 0.3)?.start : [...ph].reverse().find((p) => p.start < cur - 1.5)?.start ?? 0;
+    if (t != null) dc(i, "seek", t);
+  };
   renderPads(i);
+  bindPhrases(i);
   // loop
   D.lsz.onclick = () => dc(i, "loop_toggle");
   $$("[data-loop]", el).forEach((b) => (b.onclick = () => dc(i, "loop_" + b.dataset.loop)));
   // griglia e tonalita': finestrelle
   D.grid.onclick = (e) => { e.stopPropagation(); openPop(i, "grid", D.grid); };
-  D.anchor.onclick = async (e) => { e.stopPropagation(); const g = await inv("grid_cmd", { deck: i, cmd: "anchor_here", a: 0 }); if (g) { decks[i].beats = g.beats; decks[i].labels = g.labels || []; decks[i].downbeat = g.downbeat; } };
+  D.anchor.onclick = async (e) => { e.stopPropagation(); const g = await inv("grid_cmd", { deck: i, cmd: "anchor_here", a: 0 }); if (g) { decks[i].beats = g.beats; decks[i].labels = g.labels || []; decks[i].downbeat = g.downbeat; refreshPhrases(i); } };
   D.r("keybtn").onclick = (e) => { e.stopPropagation(); openPop(i, "key", D.r("keybtn")); };
 
   // scrubbing: tieni premuto il mouse sulla forma d'onda o sul piatto e trascina. Il deck viene "tenuto" (muto e fermo)
@@ -507,7 +527,13 @@ function bindDeck(i) {
   // panoramica: la posizione segue il puntatore
   scrubber(D.over, () => ({}), (e) => {
     const rc = D.over.getBoundingClientRect();
-    return Math.min(d.dur, Math.max(0, ((e.clientX - rc.left) / rc.width) * d.dur));
+    const t = Math.min(d.dur, Math.max(0, ((e.clientX - rc.left) / rc.width) * d.dur));
+    // sulla fascia delle sezioni (meta' inferiore) si va all'inizio della sezione sotto il puntatore
+    if (d.phrases?.length && e.clientY - rc.top >= rc.height * 0.5) {
+      const ph = d.phrases.find((p) => t >= p.start && t < p.end);
+      if (ph) return ph.start;
+    }
+    return t;
   });
   // piatto: la posizione segue l'angolo del puntatore (un giro = 1,8 s, come un 33 giri), anche all'indietro: scratch
   scrubber(D.plat, (e) => {
@@ -534,8 +560,8 @@ function bindDeck(i) {
     return Math.min(d.dur, Math.max(0, s.pos + (e.clientY - s.y) * secsPerPx));
   });
   for (const cv of [D.zoomCv, D.vzoom]) {
-    cv.addEventListener("wheel", (e) => { e.preventDefault(); d.zoom = Math.min(40, Math.max(1.5, d.zoom * (e.deltaY > 0 ? 1.15 : 1 / 1.15))); }, { passive: false });
-    cv.addEventListener("dblclick", () => (d.zoom = 7));
+    cv.addEventListener("wheel", (e) => { e.preventDefault(); d.zoom = Math.min(d.secEdit ? 180 : 40, Math.max(1.5, d.zoom * (e.deltaY > 0 ? 1.15 : 1 / 1.15))); }, { passive: false });
+    cv.addEventListener("dblclick", () => (d.zoom = d.secEdit ? 90 : 7));
   }
 }
 
@@ -552,7 +578,7 @@ function openPop(i, kind, anchor) {
       <div class="row"><button data-gmode="0" title="AUTO: un solo tempo finché i battiti non si scostano di oltre 30 ms per almeno 32 battiti, poi un nuovo tratto">AUTO</button><button data-gmode="1" title="FISSA: un solo tempo e una sola fase per tutto il brano (brani a tempo costante)">FISSA</button><button data-gmode="2" title="FLESSIBILE: segue un batterista vero battuta per battuta">FLESS.</button></div>
       <div class="row">
       <button data-r="quant" title="Quantizza cue e loop sui battiti">QUANTIZE</button></div>`;
-    const gridCmd = async (cmd, a) => { const g = await inv("grid_cmd", { deck: i, cmd, a }); if (!g) return; d.beats = g.beats; d.labels = g.labels || []; d.downbeat = g.downbeat; };
+    const gridCmd = async (cmd, a) => { const g = await inv("grid_cmd", { deck: i, cmd, a }); if (!g) return; d.beats = g.beats; d.labels = g.labels || []; d.downbeat = g.downbeat; refreshPhrases(i); };
     $$("[data-grid]", pop).forEach((b) => (b.onclick = (e) => gridCmd(b.dataset.grid, (+b.dataset.a || 0) * (e.shiftKey ? 0.2 : 1))));
     $$("[data-gmode]", pop).forEach((b) => (b.onclick = () => gridCmd("mode", +b.dataset.gmode)));
     $('[data-r="quant"]', pop).onclick = () => dc(i, "quantize", d.snap?.quantize ? 0 : 1);
@@ -630,7 +656,7 @@ async function setDeckArt(i, path) {
 async function ejectDeck(i) {
   const d = decks[i];
   await dc(i, "unload");
-  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.scrub = null; d.art = null; d.meta = null; d.title_ = ""; d.loading = null; d.stText = "";
+  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.phrases = []; d.phSeq = (d.phSeq || 0) + 1; d.scrub = null; d.art = null; d.meta = null; d.title_ = ""; d.loading = null; d.stText = "";
   DK[i].art.style.backgroundImage = ""; DK[i].art.textContent = i + 1;
 }
 
@@ -650,7 +676,7 @@ async function loadTrack(i, path) {
   const d = decks[i], D = DK[i];
   // il deck si svuota subito: niente brano vecchio (ne' audio) mentre il nuovo si carica
   await dc(i, "unload");
-  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.scrub = null; d.art = null; d.stTouch = 0; d.stGains = [1, 1, 1, 1]; d.stMem = [1, 1, 1, 1];
+  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.phrases = []; d.phSeq = (d.phSeq || 0) + 1; d.scrub = null; d.art = null; d.stTouch = 0; d.stGains = [1, 1, 1, 1]; d.stMem = [1, 1, 1, 1];
   d.meta = lib.rows.find((t) => t.path === path) || null;
   d.artPath = path;
   D.title.textContent = "Caricamento…"; D.artist.textContent = "";
@@ -663,6 +689,7 @@ async function loadTrack(i, path) {
     if (my !== d.loadSeq) return; // un'altra richiesta e' arrivata dopo: vale quella
     d.wave = info.wave; d.beats = info.beats; d.labels = info.labels || []; d.downbeat = info.downbeat; d.dur = info.duration; d.over = null; d.scrub = null;
     D.tempo._set(0.5);
+    refreshPhrases(i);
     D.title.title = `Caricato in ${info.ms} ms (decodifica ${info.decode_ms} ms, analisi ${info.cached ? "dal database" : "calcolata ora"}, interfaccia ${Math.round(performance.now() - t0 - info.ms)} ms)`;
     if (info.ms + (performance.now() - t0 - info.ms) > 1500) toast(`Caricamento lento: ${D.title.title}`);
     d.title_ = d.meta?.title || info.name;
@@ -730,6 +757,7 @@ function drawZoom(i, pos) {
   g.globalAlpha = 1; g.clearRect(0, 0, W, H);
   if (!d.wave) return;
   const win = d.zoom, t0 = pos - win / 2, pps = W / win;
+  d.zt0 = t0; d.zpps = pps; d.zpos = pos;
   // la waveform e' fatta di tessere gia' disegnate che scorrono: ridisegnare ogni fotogramma le ~2000 colonne costava piu' di 8 ms
   // (e il disegno blocca il thread dell'interfaccia: fotogrammi lenti e stato dal motore in ritardo). La parte gia' suonata e' piu' scura.
   const px0 = t0 * pps, n0 = Math.floor(px0 / ZT), n1 = Math.floor((px0 + W - 1) / ZT), half = Math.round(W / 2);
@@ -741,12 +769,25 @@ function drawZoom(i, pos) {
     if (dx + ZT > half) { g.save(); g.beginPath(); g.rect(half, 0, W - half, H); g.clip(); g.drawImage(zoomTile(i, n, H, pps, false), dx, 0); g.restore(); }
   }
   g.globalAlpha = 1;
+  // la forma d'onda prende il colore della sezione in cui si trova: il colore si applica solo dove la tessera ha disegnato qualcosa
+  if (d.phrases?.length) {
+    g.save(); g.globalCompositeOperation = "source-atop";
+    for (const p of d.phrases) {
+      const x0 = (p.start - t0) * pps, x1 = (p.end - t0) * pps;
+      if (x1 < 0 || x0 > W) continue;
+      g.globalAlpha = 0.58 + 0.025 * (p.energy || 5); g.fillStyle = phraseCol(p); g.fillRect(Math.max(0, x0), 0, Math.min(W, x1) - Math.max(0, x0), H);
+    }
+    g.restore();
+  }
   // griglia: ogni linea e' un battito rilevato. Tempo forte (inizio battuta) piu' marcato.
   let lo = 0, hi = d.beats.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (d.beats[m] < t0) lo = m + 1; else hi = m; }
   g.font = `${Math.round(H * 0.16)}px sans-serif`;
+  // con la finestra larga (vista di modifica delle sezioni) niente battiti singoli e solo una battuta ogni 4 o 8: altrimenti e' una selva di linee
+  const barStep = win > 60 ? 8 : win > 24 ? 4 : 1;
   for (let b = lo; b < d.beats.length && d.beats[b] <= t0 + win; b++) {
-    const x = Math.round((d.beats[b] - t0) * pps), bar = (((b - d.downbeat) % 4) + 4) % 4 === 0;
+    const x = Math.round((d.beats[b] - t0) * pps), barNo = Math.floor((b - d.downbeat) / 4), bar = (((b - d.downbeat) % 4) + 4) % 4 === 0;
+    if (win > 24 && (!bar || barNo % barStep !== 0)) continue;
     if (bar) { g.fillStyle = `rgba(${TH.rgbHi},.8)`; g.fillRect(x, 0, 2, H); }
     else { g.fillStyle = `rgba(${TH.rgb},.2)`; g.fillRect(x, 0, 1, H); g.fillStyle = `rgba(${TH.rgb},.6)`; g.fillRect(x, H * 0.76, 1, H * 0.24); }
     if (bar && win < 20) { g.fillStyle = "#fff"; g.fillText(String(Math.floor((b - d.downbeat) / 4) + 1), x + 4, H * 0.17); }
@@ -762,6 +803,8 @@ function drawZoom(i, pos) {
       g.fillStyle = "#e8ecf4"; g.fillText(txt, x + 5, H * 0.62 + H * 0.15);
     }
   }
+  drawPhraseTags(g, d, (t) => (t - t0) * pps, H, W, W / Math.max(1, c.clientWidth));
+  drawPhraseMarkers(g, d, (t) => (t - t0) * pps, H * 0.4, H * 0.2, W, true, H, W / Math.max(1, c.clientWidth));
   const s = d.snap;
   const mark = (t, color) => { const x = (t - t0) * pps; if (x >= 0 && x < W) { g.fillStyle = color; g.fillRect(x, 0, 2, H); g.beginPath(); g.moveTo(x - 6, 0); g.lineTo(x + 8, 0); g.lineTo(x + 1, 10); g.fill(); } };
   if (s) {
@@ -827,6 +870,298 @@ function buildOver(i, W, H) {
   return o;
 }
 
+/* ---- struttura del brano: sezioni (intro, verse, chorus, drop...). Le calcola il motore (phrases.rs) dalla griglia e dalle bande della
+   forma d'onda; l'utente le corregge: ogni sezione e' delimitata da un marker che si trascina con il mouse (sulla forma d'onda e sulla
+   panoramica), si rinomina (doppio clic sulla fascia), se ne aggiungono con «Nuovo marker» e si tolgono. Le correzioni si salvano per
+   brano nella libreria e l'analisi automatica non le tocca piu'. I pad della modalita' SEZIONI saltano all'inizio di ogni sezione. */
+const PHRASE_KINDS = [["intro", "Intro"], ["verse", "Verse"], ["prechorus", "Pre-chorus"], ["chorus", "Chorus"], ["postchorus", "Post-chorus"], ["bridge", "Bridge"],
+  ["build", "Build"], ["drop", "Drop"], ["groove", "Groove"], ["breakdown", "Breakdown"], ["break", "Break"], ["outro", "Outro"]];
+const PHRASE_LABEL = Object.fromEntries(PHRASE_KINDS);
+const PHRASE_COL = { intro: "#3ea6ff", verse: "#19c9a0", prechorus: "#ffb347", chorus: "#ff7a1a", postchorus: "#ff9a5a", bridge: "#a074ff", build: "#ffcc00",
+  drop: "#ff2eb6", groove: "#2ed0ff", breakdown: "#8a2be2", break: "#6c5ce7", outro: "#7f8aa3", custom: "#c8d0e0" };
+const PHRASE_ALIAS = { strofa: "verse", ritornello: "chorus", ponte: "bridge", pausa: "breakdown", finale: "outro", introduzione: "intro", salita: "build", precoro: "prechorus", coro: "chorus" };
+// il tipo (e quindi il colore) che corrisponde a un nome scritto a mano: «Verse 2», «pre chorus», «Ritornello»... None se e' un nome libero
+function phraseKindOf(text) {
+  const t = String(text).trim().toLowerCase().replace(/[^a-z]/g, "").replace(/\d+$/, "");
+  const k = PHRASE_KINDS.find(([key]) => key === t.replace(/\d+$/, ""));
+  return k ? k[0] : PHRASE_ALIAS[t] || null;
+}
+const phraseText = (p) => String(PHRASE_LABEL[p.name] || p.name || PHRASE_LABEL[p.kind] || "");
+const phraseName = (p) => String(PHRASE_LABEL[p.name] || p.name || PHRASE_LABEL[p.kind] || "").toUpperCase();
+const phraseCol = (p) => PHRASE_COL[p.kind] || PHRASE_COL.custom;
+async function refreshPhrases(i) {
+  const d = decks[i], seq = (d.phSeq = (d.phSeq || 0) + 1);
+  try {
+    const r = await inv("phrases_get", { deck: i });
+    if (seq === d.phSeq) { d.phrases = r?.items || []; d.phUser = !!r?.user; }
+  } catch (e) { if (seq === d.phSeq) { d.phrases = []; d.phUser = false; } }
+  try { renderPads(i); } catch (e) { /* il deck non e' ancora costruito */ }
+}
+const phEnds = (d) => d.phrases.forEach((p, k) => { p.end = k + 1 < d.phrases.length ? d.phrases[k + 1].start : d.dur; });
+async function phSave(i) {
+  const d = decks[i]; phEnds(d); d.phUser = true;
+  try { await inv("phrases_save", { deck: i, items: d.phrases.map((p) => ({ start: p.start, end: p.end, kind: p.kind, name: p.name, energy: p.energy || 5 })) }); }
+  catch (e) { toast("Non riesco a salvare le sezioni: " + e); }
+  renderPads(i);
+}
+// il battito (o, di norma, la battuta) piu' vicino a `t`: i marker cadono sulla griglia; con Maiusc restano liberi sui battiti
+function phSnap(d, t, free) {
+  const b = d.beats;
+  if (!b?.length) return Math.max(0, t);
+  let best = null, bd = Infinity;
+  for (let k = 0; k < b.length; k++) {
+    if (!free && (((k - d.downbeat) % 4) + 4) % 4 !== 0) continue;
+    const x = Math.abs(b[k] - t);
+    if (x < bd) { bd = x; best = b[k]; } else if (b[k] > t) break;
+  }
+  return Math.max(0, best ?? t);
+}
+const phMinLen = (d) => (d.beats?.length > 1 ? Math.max(1, 4 * (d.beats[1] - d.beats[0])) : 2);
+async function phRename(i, idx) {
+  const p = decks[i].phrases[idx]; if (!p) return;
+  const v = await askText("Nome della sezione", PHRASE_LABEL[p.name] || p.name, { placeholder: "Verse, Chorus, Drop, Ritornello…", ok: "Salva" });
+  if (v == null || !v.trim()) return;
+  const k = phraseKindOf(v);
+  p.name = k || v.trim();
+  if (k) p.kind = k; else if (!PHRASE_COL[p.kind]) p.kind = "custom";
+  await phSave(i);
+}
+async function phSetKind(i, idx, kind) { const p = decks[i].phrases[idx]; if (!p) return; p.kind = kind; p.name = kind; await phSave(i); }
+async function phAdd(i, t, free) {
+  const d = decks[i]; if (!d.dur) return;
+  t = phSnap(d, t, free);
+  if (!d.phrases.length) d.phrases = [{ start: 0, end: d.dur, kind: "intro", name: "intro", energy: 5 }];
+  if (t < 0.5 || t > d.dur - 0.5 || d.phrases.some((p) => Math.abs(p.start - t) < 0.5)) { toast("Qui c'e' gia' un marker"); return; }
+  const k = d.phrases.findIndex((p) => t >= p.start && t < p.end), parent = d.phrases[k] || d.phrases[d.phrases.length - 1];
+  d.phrases.splice(k + 1, 0, { start: t, end: parent.end, kind: "custom", name: "Sezione", energy: parent.energy || 5 });
+  await phSave(i);
+  phRename(i, k + 1);
+}
+// porta l'inizio della sezione `idx` su `t` (agganciato alla griglia), senza scavalcare le sezioni vicine
+async function phMoveStart(i, idx, t, free) {
+  const d = decks[i], prev = d.phrases[idx - 1], next = d.phrases[idx + 1], min = phMinLen(d);
+  if (!prev || !d.phrases[idx]) return;
+  d.phrases[idx].start = Math.min((next ? next.start : d.dur) - min, Math.max(prev.start + min, phSnap(d, t, free)));
+  phEnds(d); await phSave(i);
+}
+async function phRemove(i, idx) { const d = decks[i]; if (idx <= 0 || !d.phrases[idx]) return; d.phrases.splice(idx, 1); await phSave(i); }
+async function phReset(i) {
+  const d = decks[i];
+  try { await inv("phrases_save", { deck: i, items: [] }); } catch (e) { /* niente da togliere */ }
+  d.phUser = false; await refreshPhrases(i);
+}
+const phIndexAt = (d, t) => { const k = d.phrases.findIndex((p) => t >= p.start && t < p.end); return k < 0 ? d.phrases.length - 1 : k; };
+// posizione sul canvas (pixel del canvas) dell'evento, e tempo corrispondente
+function phPoint(i, cv, e) {
+  const d = decks[i], rc = cv.getBoundingClientRect(), k = cv.width / Math.max(1, rc.width), x = (e.clientX - rc.left) * k, y = (e.clientY - rc.top) * k;
+  const t = cv === DK[i].over ? (x / cv.width) * d.dur : (d.zt0 || 0) + x / (d.zpps || 1);
+  return { x, y, k, t };
+}
+// indice della sezione il cui marker di inizio e' sotto il puntatore (7 pixel di tolleranza), o -1; sulla forma d'onda in tutta l'altezza,
+// sulla panoramica nella meta' inferiore
+function phBoundaryAt(i, cv, e) {
+  const d = decks[i]; if (!d.phrases?.length || !d.dur) return -1;
+  const { x, y, k } = phPoint(i, cv, e), over = cv === DK[i].over;
+  if (over && y < cv.height * 0.5) return -1;
+  for (let n = 1; n < d.phrases.length; n++) {
+    const bx = over ? (d.phrases[n].start / d.dur) * cv.width : (d.phrases[n].start - d.zt0) * d.zpps;
+    if (Math.abs(x - bx) <= 7 * k) return n;
+  }
+  return -1;
+}
+// sulla panoramica: la fascia delle sezioni (meta' inferiore); sulla forma d'onda grande: l'etichetta (bandierina) sotto il puntatore
+function phStripIdx(i, cv, e) {
+  const d = decks[i], { x, y, t } = phPoint(i, cv, e);
+  if (cv === DK[i].over) return y >= cv.height * 0.5 && d.phrases?.length ? phIndexAt(d, t) : -1;
+  const tag = (d.phTags || []).find((g) => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1);
+  return tag ? tag.idx : -1;
+}
+// trascina il marker `idx`: segue il puntatore a ogni fotogramma (la forma d'onda scorre mentre il brano suona) e si aggancia alla griglia
+function phStartDrag(i, cv, idx, e) {
+  const d = decks[i]; cv.setPointerCapture(e.pointerId);
+  d.phDrag = idx;
+  let cx = e.clientX, free = e.shiftKey, raf = 0;
+  const apply = () => {
+    const prev = d.phrases[idx - 1], next = d.phrases[idx + 1], min = phMinLen(d); if (!prev) return;
+    const t = phSnap(d, phPoint(i, cv, { clientX: cx, clientY: 0 }).t, free);
+    d.phrases[idx].start = Math.min((next ? next.start : d.dur) - min, Math.max(prev.start + min, t)); phEnds(d);
+  };
+  const tick = () => { apply(); if (d.phDrag === idx) raf = requestAnimationFrame(tick); };
+  const mv = (ev) => { cx = ev.clientX; free = ev.shiftKey; };
+  const up = () => {
+    cv.removeEventListener("pointermove", mv); cv.removeEventListener("pointerup", up); cv.removeEventListener("pointercancel", up);
+    d.phDrag = null; cancelAnimationFrame(raf); apply(); phSave(i);
+  };
+  cv.addEventListener("pointermove", mv); cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  tick();
+}
+// menu di una sezione (tasto destro sulla fascia o su un pad); `t`: dove si e' cliccato, per «Nuovo marker qui»
+function phMenu(e, i, idx, t) {
+  const d = decks[i], p = d.phrases[idx], items = [];
+  if (p) {
+    items.push([`Rinomina «${phraseName(p)}»…`, () => phRename(i, idx)]);
+    PHRASE_KINDS.forEach(([k, label]) => items.push([`Tipo: ${label}`, () => phSetKind(i, idx, k)]));
+    items.push("-");
+  }
+  items.push(["Nuovo marker qui", () => phAdd(i, t ?? decks[i].snap?.pos ?? 0, e.shiftKey)]);
+  if (p && idx > 0) items.push(["Sposta l'inizio di questa sezione sulla testina", () => phMoveStart(i, idx, currentPos(i), e.shiftKey)]);
+  if (p && idx > 0) items.push(["Elimina il marker d'inizio (unisci con la precedente)", () => phRemove(i, idx)]);
+  if (d.phUser) { items.push("-"); items.push(["Ripristina le sezioni dell'analisi automatica", () => phReset(i)]); }
+  menu(e, items);
+}
+// il box delle sezioni (modalita' SEZIONI): al posto del piatto compare una griglia di 4 x 2 riquadri colorati, uno per sezione, con il
+// nome; la pagina («BANK A, B...») cambia le 8 sezioni mostrate. Clic = salta all'inizio, doppio clic = rinomina, tasto destro = menu.
+const secTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const secBank = (n) => String.fromCharCode(65 + n);
+function renderSecList(i) {
+  const d = decks[i], D = DK[i], panel = D.r("secpanel"), on = d.mode === "sec";
+  D.el.classList.toggle("sec-on", on);
+  panel.hidden = !on;
+  if (!on) return;
+  const n = (d.phrases || []).length, pages = Math.max(1, Math.ceil(n / 8));
+  d.secPage = Math.min(Math.max(0, d.secPage || 0), pages - 1);
+  const key = JSON.stringify([d.secPage, !!d.secEdit, !!d.phUser, (d.phrases || []).map((p) => [p.start, p.name, p.kind])]);
+  if (panel._key === key) return;
+  panel._key = key; panel._cur = undefined;
+  const play = `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M7 4.5v15l12-7.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+  let html = "";
+  for (let q = 0; q < 8; q++) {
+    const k = d.secPage * 8 + q, p = d.phrases?.[k];
+    html += p
+      ? `<div class="sectile" data-k="${k}" data-noi18n style="--hc:${phraseCol(p)}" title="${esc(phraseText(p))} · ${secTime(p.start)} · clic: vai all'inizio · doppio clic: rinomina · tasto destro: tipo e marker"><span class="stn">${esc(phraseText(p))}</span><span class="stb">${play}</span></div>`
+      : `<div class="sectile empty"><span class="stn">&nbsp;</span><span class="stb"></span></div>`;
+  }
+  html += `<div class="secfoot"><button data-sp="-1" ${d.secPage <= 0 ? "disabled" : ""}>&lsaquo;</button><span>BANK ${secBank(d.secPage)}</span><button data-sp="1" ${d.secPage >= pages - 1 ? "disabled" : ""}>&rsaquo;</button>`
+    + `<i></i><button data-sa="add" title="Aggiunge un marker (una nuova sezione) dove si trova la testina">+ MARKER</button>`
+    + `<button data-sa="wide" class="${d.secEdit ? "on" : ""}" title="Vista ampia: la forma d'onda mostra circa 90 secondi, per vedere piu' confini">VISTA AMPIA</button>`
+    + `<button data-sa="reset" ${d.phUser ? "" : "disabled"} title="Toglie le correzioni e torna alle sezioni dell'analisi automatica">RIPRISTINA</button></div>`;
+  panel.innerHTML = html;
+}
+// la sezione in cui si trova il brano e' evidenziata
+function secHighlight(i) {
+  const d = decks[i], panel = DK[i].r("secpanel"); if (panel.hidden || !d.phrases?.length) return;
+  const k = phIndexAt(d, currentPos(i));
+  if (panel._cur === k) return;
+  panel._cur = k;
+  panel.querySelectorAll(".sectile[data-k]").forEach((t) => t.classList.toggle("act", +t.dataset.k === k));
+}
+// vista di modifica: la forma d'onda mostra circa 90 secondi, cosi' si vedono i confini fra le sezioni; spenta torna lo zoom di prima
+function phEdit(i, on) {
+  const d = decks[i];
+  if (on === !!d.secEdit) return;
+  d.secEdit = on;
+  if (on) { d.zoomBefore = d.zoom; d.zoom = Math.min(120, Math.max(d.zoom, 90)); } else if (d.zoomBefore) { d.zoom = d.zoomBefore; d.zoomBefore = null; }
+  renderPads(i);
+}
+// collega i comandi con il mouse a un deck: marker trascinabili, clic sulla fascia, doppio clic = rinomina, tasto destro = menu
+function bindPhrases(i) {
+  const D = DK[i], d = decks[i];
+  let click = null;
+  for (const cv of [D.zoomCv, D.over]) {
+    // in fase di cattura: prima dello scrub e del salto della panoramica
+    cv.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !d.phrases?.length) return;
+      const idx = phBoundaryAt(i, cv, e);
+      if (idx > 0) { e.stopImmediatePropagation(); e.preventDefault(); phStartDrag(i, cv, idx, e); }
+      else if (cv === D.zoomCv) { const k = phStripIdx(i, cv, e); if (k >= 0) { e.stopImmediatePropagation(); click = { x: e.clientX, y: e.clientY, sec: d.phrases[k] }; } }
+    }, true);
+    // doppio clic su un'etichetta (o sulla fascia della panoramica): rinomina; altrove sulla forma d'onda resta il ripristino dello zoom
+    cv.addEventListener("dblclick", (e) => { const k = phStripIdx(i, cv, e); if (k >= 0) { e.stopImmediatePropagation(); phRename(i, k); } }, true);
+    cv.addEventListener("contextmenu", (e) => {
+      if (!d.dur) return;
+      e.preventDefault();
+      const { t } = phPoint(i, cv, e);
+      phMenu(e, i, d.phrases?.length ? phIndexAt(d, t) : -1, t);
+    });
+  }
+  // un clic (senza trascinare) sulla fascia della forma d'onda porta all'inizio di quella sezione
+  D.zoomCv.addEventListener("pointerup", (e) => {
+    if (click && Math.hypot(e.clientX - click.x, e.clientY - click.y) < 5 && click.sec) dc(i, "seek", click.sec.start);
+    click = null;
+  });
+  const panel = D.r("secpanel");
+  panel.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const sp = e.target.closest("[data-sp]");
+    if (sp) { d.secPage = Math.max(0, (d.secPage || 0) + +sp.dataset.sp); renderSecList(i); return; }
+    const sa = e.target.closest("[data-sa]");
+    if (sa && !sa.disabled) { if (sa.dataset.sa === "add") phAdd(i, currentPos(i), false); else if (sa.dataset.sa === "wide") phEdit(i, !d.secEdit); else phReset(i); return; }
+    const r = e.target.closest(".sectile[data-k]"); if (r) dc(i, "seek", d.phrases[+r.dataset.k].start);
+  });
+  panel.addEventListener("dblclick", (e) => { const r = e.target.closest(".sectile[data-k]"); if (r) phRename(i, +r.dataset.k); });
+  panel.addEventListener("contextmenu", (e) => { const r = e.target.closest(".sectile[data-k]"); e.preventDefault(); if (!r) return; const k = +r.dataset.k; phMenu(e, i, k, d.phrases[k]?.start); });
+  const bar = D.r("secbar");
+  D.r("secedit").onclick = () => phEdit(i, !d.secEdit);
+  D.r("secadd").onclick = () => phAdd(i, currentPos(i), false);
+  D.r("secrst").onclick = () => phReset(i);
+  bar.hidden = d.mode !== "sec";
+}
+// velo del colore di ogni sezione sull'altezza `y`..`y + h` (la forma d'onda prende il colore della parte in cui si trova)
+function tintPhrases(g, d, x, y, h, W, alpha) {
+  if (!d.phrases?.length) return;
+  g.save();
+  for (const p of d.phrases) {
+    const x0 = x(p.start), x1 = x(p.end);
+    if (x1 < 0 || x0 > W) continue;
+    const a = Math.max(0, x0), b = Math.min(W, x1), c = phraseCol(p);
+    const gr = g.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, c + "00"); gr.addColorStop(1, c);
+    g.globalAlpha = alpha * (0.6 + 0.04 * (p.energy || 5)); g.fillStyle = gr; g.fillRect(a, y, Math.max(1, b - a), h);
+  }
+  g.restore();
+}
+function drawPhraseStrip(g, d, x, y, h, W, labels, dpr) {
+  if (!d.phrases?.length) return;
+  g.save();
+  g.font = `700 ${Math.max(9, Math.round(h * 0.6))}px system-ui, sans-serif`; g.textBaseline = "middle";
+  for (const p of d.phrases) {
+    const x0 = x(p.start), x1 = x(p.end);
+    if (x1 < 0 || x0 > W) continue;
+    const a = Math.max(0, x0), b = Math.min(W, x1), col = phraseCol(p);
+    g.globalAlpha = 0.34 + 0.05 * (p.energy || 5); g.fillStyle = col; g.fillRect(a, y, Math.max(1, b - a - 1), h);
+    g.globalAlpha = 0.95; g.fillRect(a, y, Math.max(1, b - a - 1), Math.max(1.5 * dpr, h * 0.14));
+    if (labels && b - a > 40 * dpr) { g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 3; g.fillText(phraseName(p), a + 12 * dpr, y + h * 0.58); g.shadowBlur = 0; }
+  }
+  g.restore();
+}
+// etichette delle sezioni sulla forma d'onda grande: una bandierina con il nome in basso, che resta a sinistra mentre la sezione scorre
+function drawPhraseTags(g, d, x, H, W, dpr) {
+  d.phTags = [];
+  if (!d.phrases?.length) return;
+  g.save();
+  const fs = Math.max(10, Math.round(H * 0.11)), th = Math.round(fs * 1.5), y = H - th - 4 * dpr;
+  g.font = `700 ${fs}px system-ui, sans-serif`; g.textBaseline = "middle";
+  d.phrases.forEach((p, idx) => {
+    const x0 = x(p.start), x1 = x(p.end);
+    if (x1 < 0 || x0 > W) return;
+    const txt = phraseName(p), w = g.measureText(txt).width + 14 * dpr, left = Math.max(x0 + 14 * dpr, 6 * dpr), a = Math.min(left, x1 - w - 4 * dpr);
+    if (a + w < 0 || x1 - x0 < w * 0.6) return;
+    const xx = Math.max(6 * dpr, Math.min(a, W - w));
+    g.globalAlpha = 0.95; g.fillStyle = "rgba(10,8,16,.78)"; g.beginPath(); g.roundRect(xx, y, w, th, th / 2); g.fill();
+    g.strokeStyle = phraseCol(p); g.lineWidth = 1.5 * dpr; g.stroke();
+    g.fillStyle = "#fff"; g.fillText(txt, xx + 7 * dpr, y + th / 2 + dpr);
+    d.phTags.push({ idx, x0: xx, x1: xx + w, y0: y, y1: y + th });
+  });
+  g.restore();
+}
+// marker di inizio di ogni sezione (tranne la prima): linea e maniglia da afferrare; `full` = linea su tutta l'altezza (forma d'onda)
+function drawPhraseMarkers(g, d, x, y, h, W, full, H, dpr) {
+  if (!d.phrases?.length) return;
+  g.save();
+  d.phrases.forEach((p, n) => {
+    if (n === 0) return;
+    const px = x(p.start); if (px < -8 || px > W + 8) return;
+    const drag = d.phDrag === n, col = drag ? "#ffffff" : phraseCol(p);
+    g.globalAlpha = drag ? 1 : 0.85; g.fillStyle = "#fff";
+    g.fillRect(px - dpr, full ? 0 : y, 2 * dpr, full ? H : h);
+    g.shadowColor = col; g.shadowBlur = drag ? 10 * dpr : 4 * dpr; g.fillStyle = col;
+    // maniglia: piccolo rombo all'inizio della fascia
+    const r = (drag ? 7 : 6) * dpr, cy = y + h * 0.5;
+    g.beginPath(); g.moveTo(px, cy - r); g.lineTo(px + r, cy); g.lineTo(px, cy + r); g.lineTo(px - r, cy); g.closePath(); g.fill();
+    g.shadowBlur = 0; g.strokeStyle = "#000"; g.globalAlpha = 0.6; g.lineWidth = dpr; g.stroke();
+  });
+  g.restore();
+}
 function drawOver(i, pos) {
   const c = DK[i].over; if (!c.width || c.offsetParent === null) return;
   const d = decks[i], W = c.width, H = c.height, g = c.getContext("2d");
@@ -836,6 +1171,14 @@ function drawOver(i, pos) {
   const px = (pos / d.dur) * W;
   g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, 0, px, H);
   d.snap?.hot_cues.forEach((t, k) => { if (t != null) { g.fillStyle = HC[k % 8]; g.fillRect((t / d.dur) * W, 0, 2, H); } });
+  // anche la panoramica prende il colore di ogni sezione (solo dove c'e' la forma d'onda)
+  if (d.phrases?.length) {
+    g.save(); g.globalCompositeOperation = "source-atop";
+    for (const p of d.phrases) { g.globalAlpha = 0.6 + 0.025 * (p.energy || 5); g.fillStyle = phraseCol(p); g.fillRect((p.start / d.dur) * W, 0, ((p.end - p.start) / d.dur) * W + 1, H); }
+    g.restore();
+  }
+  drawPhraseStrip(g, d, (t) => (t / d.dur) * W, H * 0.5, H * 0.5, W, H >= 22, W / Math.max(1, c.clientWidth));
+  drawPhraseMarkers(g, d, (t) => (t / d.dur) * W, H * 0.5, H * 0.5, W, false, H, W / Math.max(1, c.clientWidth));
   // finestra della forma d'onda ingrandita
   const wx = ((pos - d.zoom / 2) / d.dur) * W, ww = (d.zoom / d.dur) * W;
   g.fillStyle = `rgba(${TH.rgbPri},.28)`; g.fillRect(wx, 0, Math.max(4, ww), H); g.strokeStyle = `rgba(${TH.rgbHi},.85)`; g.lineWidth = Math.max(1, W / 700); g.strokeRect(wx, 1, Math.max(4, ww), H - 2);
@@ -1307,9 +1650,11 @@ function updateDeckUI(i, s) {
   D.grid.classList.toggle("on", s.grid_fixed || !s.quantize);
   const hcm = d.mode === "hc0" || d.mode === "hc1";
   D.hot.forEach((b, k) => {
+    if (d.mode === "sec") return;
     if (hcm) { const t = s.hot_cues[k + (d.mode === "hc1" ? 4 : 0)]; b.classList.toggle("set", t != null); b.classList.remove("act"); b.title = t != null ? `Hot cue ${k + 1 + (d.mode === "hc1" ? 4 : 0)} a ${fmtc(t)} · Maiusc+clic: cancella` : "Clic: imposta qui un hot cue"; }
     else { b.classList.remove("set"); b.classList.toggle("act", (d.mode === "roll" && s.rolling) || (d.mode === "brake" && ((k === 0 && s.motion === 1) || (k === 1 && s.motion === 2) || (k === 2 && s.motion === 3) || (k === 3 && s.slip)))); }
   });
+  if (d.mode === "sec") secHighlight(i);
   D.qbtn.classList.toggle("on", !!s.quantize); D.qpill.classList.toggle("on", !!s.quantize); D.slipbtn.classList.toggle("on", !!s.slip);
   D.play.classList.toggle("armed", !!s.armed);
   // meter stereo del canale: scala in dB (da -54 a 0) con indicatore del picco che resta un attimo
@@ -1791,6 +2136,7 @@ T.event.listen("grid-refined", (e) => {
   const [deck, , beats, labels, downbeat] = e.payload, d = decks[deck];
   if (!d || d.wave == null) return;
   d.beats = beats; d.labels = labels || []; d.downbeat = downbeat;
+  refreshPhrases(deck);
 });
 T.event.listen("analysis-track", (e) => {
   const [path, pct] = e.payload;

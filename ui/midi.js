@@ -15,7 +15,8 @@ const MM = {
 /* ---------------------------------------------------------------- catalogo delle azioni */
 const ACT = {};          // id -> { id, g (gruppo), l (nome), kind: btn|abs|rel, fn, lit }
 const ACT_LIST = [];
-function act(id, g, l, kind, fn, lit) { const a = { id, g, l, kind, fn, lit }; ACT[id] = a; ACT_LIST.push(a); }
+// `color`: per i pad con LED a colori, il colore (#rrggbb) che il LED deve avere quando e' acceso (vedi ledTick)
+function act(id, g, l, kind, fn, lit, color) { const a = { id, g, l, kind, fn, lit, color }; ACT[id] = a; ACT_LIST.push(a); }
 
 const LAYERS = [["hc", "Hot cue"], ["loop", "Loop"], ["roll", "Roll"], ["bank", "Bank"]];
 const isMod = (id) => id === "shift" || /\.ly\./.test(id || "");
@@ -66,6 +67,10 @@ function buildActions() {
     act(id("eject"), G, "Svuota il deck", "btn", (dn) => dn && D().eject.onclick());
     act(id("target"), G, "Usa questo deck per FX e stem", "btn", (dn) => dn && setTarget(i));
     for (let k = 0; k < 8; k++) act(id("hot" + (k + 1)), G, `Hot cue ${k + 1}`, "btn", (dn) => dn && dc(i, "hotcue", k), () => S().hot_cues?.[k] != null);
+    // sezioni del brano (intro, verse, chorus...): ogni pad salta all'inizio della sua sezione e il LED prende il colore della barra
+    for (let k = 0; k < 8; k++) act(id("sec" + (k + 1)), G, `Sezione ${k + 1} del brano (salta all'inizio, il LED ha il colore della sezione)`, "btn", (dn) => dn && d().secJump(k), () => !!d().phrases?.[(d().secPage || 0) * 8 + k], () => { const p = d().phrases?.[(d().secPage || 0) * 8 + k]; return p ? phraseCol(p) : null; });
+    act(id("secnext"), G, "Sezione successiva del brano", "btn", (dn) => dn && d().secStep(1));
+    act(id("secprev"), G, "Sezione precedente del brano (o inizio di questa)", "btn", (dn) => dn && d().secStep(-1));
     for (let k = 0; k < 8; k++) act(id("hotclr" + (k + 1)), G, `Cancella hot cue ${k + 1}`, "btn", (dn) => dn && dc(i, "hotcue_clear", k));
     act(id("loop"), G, "Loop acceso / spento", "btn", (dn) => dn && dc(i, "loop_toggle"), () => S().loop_on);
     // un solo tasto (per esempio il clic dell'encoder): 1° clic = IN, 2° = OUT e il loop parte, 3° = esce dal loop
@@ -438,7 +443,7 @@ function describeMsg(m) {
 /* ---------------------------------------------------------------- salvataggio */
 let saveT = 0;
 function mapJson() {
-  return JSON.stringify({ v: 1, out: MM.out ?? null, jogTicks: MM.jogTicks, ignore: [...MM.ign], bindings: MM.bindings.map(({ a, k, m, sh, ly, port, ledOn, ledOff }) => ({ a, k, m, sh, ly: ly || "", port, ledOn, ledOff })) }, null, 1);
+  return JSON.stringify({ v: 1, out: MM.out ?? null, ledColor: !!MM.ledColor, jogTicks: MM.jogTicks, ignore: [...MM.ign], bindings: MM.bindings.map(({ a, k, m, sh, ly, port, ledOn, ledOff }) => ({ a, k, m, sh, ly: ly || "", port, ledOn, ledOff })) }, null, 1);
 }
 function saveMap() { clearTimeout(saveT); saveT = setTimeout(() => inv("midi_map_set", { json: mapJson() }).catch(() => {}), 300); }
 function loadMapText(t) {
@@ -446,16 +451,24 @@ function loadMapText(t) {
   MM.bindings = (j.bindings || []).filter((b) => ACT[b.a] && /^[ncp]:\d+:\d+$/.test(b.k)).map((b) => ({ a: b.a, k: b.k, m: b.m || "btn", sh: !!b.sh, ly: LAYERS.some((l) => l[0] === b.ly) ? b.ly : "", port: b.port || "", ledOn: b.ledOn ?? 127, ledOff: b.ledOff ?? 0 }));
   if (j.out !== undefined) MM.out = j.out === null ? undefined : j.out;
   if (j.jogTicks) MM.jogTicks = j.jogTicks;
+  MM.ledColor = !!j.ledColor;
   MM.ign = new Set((j.ignore || []).filter((k) => /^[ncp]:\d+:\d+$/.test(k)));
   reindex();
 }
 
 /* ---------------------------------------------------------------- LED del controller */
-function ledMsg(b, on) {
-  const v = on ? b.ledOn : b.ledOff;
+function ledMsg(b, on, val) {
+  const v = val ?? (on ? b.ledOn : b.ledOff);
   if (b.kind === "n") return [0x90 | b.ch, b.num, v];
   if (b.kind === "c") return [0xB0 | b.ch, b.num, v];
   return null;
+}
+// tonalita' (0..360) di un colore #rrggbb trasformata in un valore MIDI 1..127; i grigi (poco saturi) valgono 127 (bianco)
+function hueValue(hex) {
+  const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (d < 0.12) return 127;
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return Math.max(1, Math.min(126, Math.round((h / 6) * 125) + 1));
 }
 function ledTick() {
   if (!MM.out) return;
@@ -463,9 +476,12 @@ function ledTick() {
     const a = ACT[b.a];
     if (!a?.lit || a.kind !== "btn" || b.m !== "btn" || b.led === false) continue;
     let on = false; try { on = !!a.lit(); } catch (e) {}
-    if (b._led === on) continue;
-    b._led = on;
-    const m = ledMsg(b, on); if (m) { MM.sent.set(keyOf(m[0], m[1]), performance.now()); inv("midi_send", { bytes: m }).catch(() => {}); }
+    // LED a colori (pad delle sezioni): il valore inviato e' la tonalita' del colore (1..127), se l'opzione e' accesa
+    let val = on ? b.ledOn : b.ledOff;
+    if (on && a.color && MM.ledColor) { const c = a.color(); if (c) val = hueValue(c); }
+    if (b._led === val) continue;
+    b._led = val;
+    const m = ledMsg(b, on, val); if (m) { MM.sent.set(keyOf(m[0], m[1]), performance.now()); inv("midi_send", { bytes: m }).catch(() => {}); }
   }
 }
 setInterval(ledTick, 90);
@@ -523,7 +539,7 @@ async function refreshMidiPane() {
     }
     $("#mmOut").innerHTML = `<option value="">Nessuna (niente LED)</option>` + o.ports.map((p) => `<option ${p === (MM.out || o.current) ? "selected" : ""}>${esc(p)}</option>`).join("");
   } catch (e) { /* porte non leggibili */ }
-  $("#mmJog").value = MM.jogTicks;
+  $("#mmJog").value = MM.jogTicks; $("#mmLedCol").checked = !!MM.ledColor;
   renderMap(); renderIgn();
 }
 
@@ -551,6 +567,7 @@ function bindMidiPane() {
     try { await inv("midi_out_select", { name: MM.out }); } catch (e) { toast(String(e)); }
     MM.bindings.forEach((b) => (b._led = undefined)); saveMap();
   };
+  $("#mmLedCol").onchange = () => { MM.ledColor = $("#mmLedCol").checked; MM.bindings.forEach((b) => (b._led = undefined)); saveMap(); };
   $("#mmJog").onchange = () => { MM.jogTicks = Math.max(50, Math.min(8000, +$("#mmJog").value || 800)); $("#mmJog").value = MM.jogTicks; saveMap(); };
   $("#mmExport").onclick = () => { $("#mmJson").value = mapJson(); $("#mmJsonBox").hidden = false; $("#mmJsonApply").hidden = true; $("#mmJson").select(); };
   $("#mmImport").onclick = () => { $("#mmJson").value = ""; $("#mmJsonBox").hidden = false; $("#mmJsonApply").hidden = false; $("#mmJson").focus(); };

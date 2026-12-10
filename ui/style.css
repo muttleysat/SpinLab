@@ -1573,3 +1573,48 @@ body.skin-neon .fader:active .fcap { background-image: url(assets/skins/neon_fca
 body.skin-neon .fader.h:active .fcap { background-image: url(assets/skins/neon_fcap_on_v.png); }
 body.skin-neon .fader:active .ftrack { background: color-mix(in srgb, var(--nn-cyan) 55%, #05040a); box-shadow: 0 0 8px var(--nn-cyan), 0 0 0 1px var(--nn-cyan); }
 body.skin-neon .fader .fcap::before, body.skin-neon .fader .fcap::after { display: none; }
+
+/* modalita' pad SEZIONI: nomi piccoli che stanno nel pad, barra con «+ MARKER» e «RIPRISTINA» */
+.hcgrid button.sec { font-size: 9px; letter-spacing: .3px; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.secbar { display: flex; gap: 5px; margin-top: 5px; }
+.secbar[hidden] { display: none; }
+.secbar button { flex: 1; height: 24px; font-size: 10px; font-weight: 700; letter-spacing: .5px; padding: 0 6px; }
+
+/* modalita' SEZIONI: elenco di barre colorate (altezza massima, scorre) al posto dei pad; i controlli stanno su una sola riga */
+.hcgrid[hidden] { display: none; }
+.seclist { display: flex; flex-direction: column; gap: 3px; max-height: 94px; overflow-y: auto; padding-right: 2px; }
+.seclist[hidden] { display: none; }
+.secrow { --hc: #888; flex: none; display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px; border-radius: 7px; cursor: pointer; user-select: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 72%, #fff 8%), color-mix(in srgb, var(--hc) 58%, #000));
+  border: 1px solid color-mix(in srgb, var(--hc) 80%, #fff 20%); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .4px; text-shadow: 0 1px 3px rgba(0,0,0,.65); }
+.secrow i { font-style: normal; opacity: .75; font-size: 10px; min-width: 10px; }
+.secrow b { font-weight: 800; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.secrow small { font-size: 10.5px; font-weight: 700; opacity: .9; font-variant-numeric: tabular-nums; }
+.secrow:hover { filter: brightness(1.12); }
+.secrow.act { box-shadow: 0 0 0 2px #fff, 0 0 12px var(--hc); }
+.secnone { font-size: 10.5px; color: var(--dim); padding: 6px 4px; line-height: 1.35; }
+.secbar { display: flex; gap: 4px; margin-top: 5px; }
+.secbar button { flex: 1 1 0; min-width: 0; height: 24px; padding: 0 3px; font-size: 9.5px; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* box delle sezioni al posto del piatto (come i pad di djay Pro): 4 x 2 riquadri sottili; il nome piccolo e leggero sopra, sotto una barra
+   rettangolare con il bordo e il fondo semitrasparente del colore della sezione e il play. Fondo scuro fisso: si legge con qualsiasi skin */
+.deck.sec-on canvas.plat { display: none; }
+.secpanel { position: absolute; inset: 0 0 72px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, auto) auto; gap: 14px 10px; padding: 14px 14px 10px; align-content: center;
+  border: 1px solid #3a3550; border-radius: 10px; background: rgba(12, 10, 18, .94); box-shadow: 0 6px 18px rgba(0,0,0,.45); font-family: inherit; }
+.secpanel[hidden] { display: none; }
+.sectile { --hc: #888; display: flex; flex-direction: column; gap: 4px; min-width: 0; cursor: pointer; user-select: none; }
+.sectile .stn { display: block; padding: 0 1px; font-size: 11.5px; font-weight: 400; letter-spacing: .1px; color: #e6e9f2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sectile .stb { display: flex; align-items: center; padding: 0 7px; height: 24px; border-radius: 3px; color: var(--hc);
+  background: color-mix(in srgb, var(--hc) 30%, transparent); border: 1.5px solid var(--hc); }
+.sectile .stb svg { flex: none; }
+.sectile:hover .stb { background: color-mix(in srgb, var(--hc) 46%, transparent); }
+.sectile.act .stb { background: color-mix(in srgb, var(--hc) 78%, transparent); color: #fff; box-shadow: 0 0 10px color-mix(in srgb, var(--hc) 60%, transparent); }
+.sectile.empty { cursor: default; opacity: .28; }
+.sectile.empty .stb { border-style: dashed; border-color: #666; background: none; }
+.secfoot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 2px; font-size: 10.5px; font-weight: 400; letter-spacing: .5px; color: #aab2c6; }
+.secfoot i { flex: 1; }
+.secfoot button { min-width: 24px; height: 22px; padding: 0 8px; font-size: 10px; font-weight: 500; letter-spacing: .4px; background: #1a1624; color: #e6e9f2; border: 1px solid #4a4260; border-radius: 4px; }
+.secfoot button.on { background: #3b2f66; border-color: #8f7bff; }
+.secfoot button:disabled { opacity: .35; }
+/* i comandi delle sezioni stanno nel box: il riquadro dei pad non cambia piu' */
+.secbar { display: none !important; }

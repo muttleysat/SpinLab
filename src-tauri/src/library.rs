@@ -109,6 +109,7 @@ impl Library {
                track_id INTEGER REFERENCES tracks(id) ON DELETE CASCADE,
                position INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS grids(path TEXT PRIMARY KEY, beats TEXT NOT NULL, downbeat INTEGER, bpm REAL, fixed INTEGER);
+             CREATE TABLE IF NOT EXISTS sections(path TEXT PRIMARY KEY, json TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS analysis(
                path TEXT PRIMARY KEY, size INTEGER, mtime INTEGER, version INTEGER, bpm REAL, key_pc INTEGER, key_minor INTEGER,
                downbeat INTEGER, beats TEXT, wave_rate INTEGER, lo BLOB, mid BLOB, hi BLOB);
@@ -370,6 +371,20 @@ impl Library {
     pub fn track_genre(&self, path: &str) -> String {
         self.db.lock().query_row("SELECT genre FROM tracks WHERE path=?", [path], |r| r.get::<_, Option<String>>(0)).ok().flatten().unwrap_or_default()
     }
+    /// Le sezioni del brano corrette a mano (JSON: elenco di {start, name, kind, energy}); None = vale l'analisi automatica.
+    pub fn sections_get(&self, path: &str) -> Option<String> {
+        self.db.lock().query_row("SELECT json FROM sections WHERE path=?", [path], |r| r.get(0)).ok()
+    }
+    pub fn sections_put(&self, path: &str, json: &str) {
+        let _ = self.db.lock().execute(
+            "INSERT INTO sections(path,json) VALUES(?,?) ON CONFLICT(path) DO UPDATE SET json=excluded.json",
+            params![path, json],
+        );
+    }
+    pub fn sections_delete(&self, path: &str) {
+        let _ = self.db.lock().execute("DELETE FROM sections WHERE path=?", [path]);
+    }
+
     pub fn delete_grid(&self, path: &str) {
         let _ = self.db.lock().execute("DELETE FROM grids WHERE path=?", [path]);
     }
@@ -449,6 +464,23 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// le sezioni corrette a mano si salvano per brano, si sostituiscono e si tolgono
+    #[test]
+    fn sections_are_kept_per_track() {
+        let dir = std::env::temp_dir().join(format!("spinlab_test_sections_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lib = Library::open(&dir.join("s.db")).unwrap();
+        assert!(lib.sections_get("a.wav").is_none());
+        lib.sections_put("a.wav", "[{\"start\":0.0,\"kind\":\"intro\",\"name\":\"Intro\"}]");
+        lib.sections_put("b.wav", "[]");
+        assert!(lib.sections_get("a.wav").unwrap().contains("Intro"));
+        lib.sections_put("a.wav", "[{\"start\":0.0,\"kind\":\"verse\",\"name\":\"Strofa 1\"}]");
+        assert!(lib.sections_get("a.wav").unwrap().contains("Strofa 1"), "la seconda scrittura sostituisce la prima");
+        lib.sections_delete("a.wav");
+        assert!(lib.sections_get("a.wav").is_none());
+        assert!(lib.sections_get("b.wav").is_some(), "le altre tracce non cambiano");
+    }
 
     #[test]
     fn analysis_cache_roundtrip_and_playlists() {

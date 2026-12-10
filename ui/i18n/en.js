@@ -4,6 +4,34 @@
    Le frasi mancanti si trovano con:  python tools/i18n_extract.py */
 window.SL_I18N_EN = {
   exact: {
+    "VISTA AMPIA": "WIDE VIEW",
+    "Vista ampia: la forma d'onda mostra circa 90 secondi, per vedere piu' confini": "Wide view: the waveform shows about 90 seconds, to see more boundaries",
+    "Sposta l'inizio di questa sezione sulla testina": "Move the start of this section to the playhead",
+
+    "Clic: vai all'inizio · doppio clic: rinomina · tasto destro: tipo e marker": "Click: go to the start · double-click: rename · right-click: type and markers",
+    "Nessuna sezione: tasto destro sulla forma d'onda → «Nuovo marker qui»": "No sections: right-click the waveform → «New marker here»",
+    "Sezione successiva del brano": "Next track section",
+    "Sezione precedente del brano (o inizio di questa)": "Previous track section (or the start of this one)",
+    "LED a colori (sezioni)": "Colour LEDs (sections)",
+    "Per i pad delle sezioni del brano: il LED riceve un valore MIDI che dipende dal colore della sezione (la tonalita', da 1 a 127). Serve un controller con pad a colori; la tabella dei colori di ogni modello si regola con le prove sul controller": "For the track-section pads: the LED gets a MIDI value that depends on the section's colour (the hue, 1 to 127). Needs a controller with colour pads; the colour table of each model is tuned by testing on the controller",
+    "MODIFICA": "EDIT",
+
+    // ---------------------------------------------------------------- sezioni del brano
+    "SEZIONI": "SECTIONS",
+    "Sezioni del brano": "Track sections",
+    "+ MARKER": "+ MARKER",
+    "RIPRISTINA": "RESET",
+    "Aggiunge un marker (una nuova sezione) dove si trova la testina": "Adds a marker (a new section) at the playhead",
+    "Toglie le correzioni e torna alle sezioni dell'analisi automatica": "Removes your edits and goes back to the automatic analysis",
+    "Pagina delle sezioni (8 per pagina)": "Sections page (8 per page)",
+    "Nome della sezione": "Section name",
+    "Verse, Chorus, Drop, Ritornello…": "Verse, Chorus, Drop…",
+    "Salva": "Save",
+    "Nuovo marker qui": "New marker here",
+    "Elimina il marker d'inizio (unisci con la precedente)": "Delete the start marker (merge with the previous section)",
+    "Ripristina le sezioni dell'analisi automatica": "Restore the automatic analysis sections",
+    "Qui c'e' gia' un marker": "There is already a marker here",
+
     // ---------------------------------------------------------------- avvio e barra in alto
     "AVVIO DEL MOTORE AUDIO…": "STARTING THE AUDIO ENGINE…",
     "CARICAMENTO DELLA LIBRERIA…": "LOADING THE LIBRARY…",
@@ -561,6 +589,8 @@ window.SL_I18N_EN = {
     "il thread di scrittura e' terminato in modo anomalo": "the writing thread ended abnormally",
   },
   patterns: [
+    ["Sezione {a} del brano (salta all'inizio, il LED ha il colore della sezione)", "Track section {a} (jumps to its start, the LED takes the section's colour)"],
+    ["Rinomina «{a}»…", "Rename «{a}»…"], ["Vai a «{a}» · tasto destro: rinomina, tipo, marker", "Go to «{a}» · right-click: rename, type, markers"], ["Tipo: {a}", "Type: {a}"], ["Non riesco a salvare le sezioni: {a}", "Could not save the sections: {a}"],
     ["PAD {a} · {b}", "PAD {a} · {b}"],
     ["Caricati {a} campioni su {b}: non ci sono altri pad liberi.", "Loaded {a} of {b} samples: there are no more free pads."],
     // prima del modello generico «Nota {a}», che altrimenti la tradurrebbe «Note MIDI»
