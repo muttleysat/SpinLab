@@ -1,3 +1,14 @@
+/* ---------------------------------------------------------------- carattere dell'interfaccia: Rajdhani (SIL OFL 1.1, Indian Type Foundry),
+   incluso nel programma (assets/fonts, licenza in OFL-Rajdhani.txt): stesso aspetto su ogni computer, anche senza internet */
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 400; font-display: swap; src: url(assets/fonts/rajdhani-400-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 400; font-display: swap; src: url(assets/fonts/rajdhani-400-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 500; font-display: swap; src: url(assets/fonts/rajdhani-500-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 500; font-display: swap; src: url(assets/fonts/rajdhani-500-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 600; font-display: swap; src: url(assets/fonts/rajdhani-600-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 600; font-display: swap; src: url(assets/fonts/rajdhani-600-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 700; font-display: swap; src: url(assets/fonts/rajdhani-700-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Rajdhani"; font-style: normal; font-weight: 700; font-display: swap; src: url(assets/fonts/rajdhani-700-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+button, input, select, textarea, dialog, #ctx { font-family: inherit; }
 :root {
   --bg: #060608; --panel: #111117; --panel2: #17171f; --card: #0c0c11; --line: #22212c; --line2: #2e2c3c;
   --text: #efedf7; --dim: #8c89a3; --accent: #b45cff;
@@ -5,7 +16,7 @@
   --c: var(--accent); --red: #ff3b4e; --yel: #ffc21a; --grn: #35e08a; --blu: #18b6ff;
 }
 * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; user-drag: none; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(1200px 700px at 50% -10%, #1a1224 0%, var(--bg) 60%); color: var(--text); font: 13px/1.3 "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(1200px 700px at 50% -10%, #1a1224 0%, var(--bg) 60%); color: var(--text); font: 500 14px/1.3 Rajdhani, "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
 button { font: inherit; color: var(--text); background: linear-gradient(180deg, #1a1a22, #111117); border: 1px solid var(--line2); border-radius: 7px; padding: 4px 9px; cursor: pointer; }
 button:hover { border-color: #4a4760; }
 button:active { transform: translateY(1px); }
@@ -967,7 +978,7 @@ body.view-lib #libInfo { display: flex; flex-direction: column; gap: 8px; flex: 
 }
 
 /* 1 · 17 fondo e tipografia */
-html, body { background: var(--sl-grad-app); color: var(--text); font-family: Inter, Roboto, "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif; }
+html, body { background: var(--sl-grad-app); color: var(--text); font-family: Rajdhani, Inter, Roboto, "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif; }
 
 /* 18 pannelli */
 #side, #browser, #rpanel, #mixer, .deck { background: var(--sl-grad-panel); border: var(--sl-border-panel); border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.30); }
@@ -1207,7 +1218,7 @@ tbody tr.sel td { color: #fff; }
   background: conic-gradient(from 195deg, var(--sl-purple-highlight) 0, var(--sl-purple-bright) 14%, var(--sl-purple-primary) 28%, var(--sl-purple-deep) 40%, var(--sl-purple-primary) 52%, var(--sl-purple-bright) 66%, var(--sl-purple-highlight) 76%, var(--sl-purple-primary) 88%, var(--sl-purple-highlight) 100%); animation: sp-spin 6s linear infinite; }
 .sp-ticks { opacity: .9; background: conic-gradient(from -30deg, #c9ced8, #858d99 15%, #454b56 30%, #f1f3f6 45%, #858d99 60%, #454b56 78%, #c9ced8); }
 .sp-wave.l i, .sp-wave.r i { background: linear-gradient(var(--sl-purple-highlight), var(--sl-purple-bright) 55%, var(--sl-purple-primary)); box-shadow: 0 0 6px color-mix(in srgb, var(--sl-purple-bright) 55%, transparent); }
-.sp-word { font-family: Inter, Roboto, -apple-system, "Segoe UI", system-ui, sans-serif; font-weight: 300; }
+.sp-word { font-family: Rajdhani, Inter, Roboto, -apple-system, "Segoe UI", system-ui, sans-serif; font-weight: 400; }
 .sp-word span { color: #f1f3f6; text-shadow: 0 0 22px color-mix(in srgb, var(--sl-purple-highlight) 20%, transparent); } .sp-word b { font-weight: 500; color: var(--sl-purple-bright); text-shadow: 0 0 22px color-mix(in srgb, var(--sl-purple-bright) 55%, transparent); }
 .sp-status { color: #9299a6; }
 .sp-bar { background: #141821; border: 1px solid #2b3142; }
@@ -1618,3 +1629,17 @@ body.skin-neon .fader .fcap::before, body.skin-neon .fader .fcap::after { displa
 .secfoot button:disabled { opacity: .35; }
 /* i comandi delle sezioni stanno nel box: il riquadro dei pad non cambia piu' */
 .secbar { display: none !important; }
+
+/* pannello STEMS: i colori dello stem (palette scelta in Impostazioni) su icona, nome, anello della manopola e tasti M / S */
+#stemCols .stcol { --sc: #9aa3b8; }
+#stemCols .stcol .sic { color: var(--sc); border: 1px solid color-mix(in srgb, var(--sc) 65%, transparent); background: color-mix(in srgb, var(--sc) 16%, #0d0b14); }
+#stemCols .stcol .sic:hover { box-shadow: 0 0 10px color-mix(in srgb, var(--sc) 55%, transparent); border-color: var(--sc); }
+#stemCols .stcol.off .sic { color: #566079; background: #1a1f2c; border-color: #2a3248; }
+#stemCols .stcol .sn { color: var(--sc); font-weight: 600; }
+#stemCols .stcol.off .sn { color: #6b7590; }
+#stemCols .stcol .knob { background: conic-gradient(from 225deg, var(--sc) calc(var(--p) * 270deg), #2a2f3c 0 270deg, transparent 0);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--sc) 40%, transparent)); }
+#stemCols .stcol.off .knob { filter: saturate(.25) brightness(.7); }
+#stemCols .stcol .ms button { border-color: color-mix(in srgb, var(--sc) 50%, #2a2f3c); color: color-mix(in srgb, var(--sc) 80%, #fff); }
+#stemCols .stcol .ms button.s.on { background: var(--sc); border-color: var(--sc); color: #14101c; box-shadow: 0 0 8px color-mix(in srgb, var(--sc) 50%, transparent); }
+#stemCols .stcol .ms button.m.on { background: repeating-linear-gradient(45deg, rgba(0,0,0,.45) 0 4px, transparent 4px 8px), color-mix(in srgb, var(--sc) 28%, #15121c); border-color: var(--sc); color: var(--sc); }

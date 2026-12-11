@@ -184,6 +184,9 @@ struct PhraseOut {
     name: String,
     #[serde(default)]
     energy: u8,
+    /// colore scelto a mano (#rrggbb); senza, vale quello del tipo
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    color: Option<String>,
 }
 
 /// Le sezioni del brano sul deck: quelle corrette dall'utente (salvate nella libreria) o, senza correzioni, quelle dell'analisi
@@ -226,7 +229,7 @@ async fn phrases_get(app: State<'_, App>, lib: State<'_, Arc<Library>>, deck: us
         let Some(c) = l.analysis_get(&path) else { return PhrasesReply { user: false, items: vec![] } };
         let items = phrases::detect(&beats, downbeat, &c.wave, duration)
             .into_iter()
-            .map(|p| PhraseOut { start: p.start, end: p.end, kind: p.kind.name().into(), name: p.kind.name().into(), energy: p.energy })
+            .map(|p| PhraseOut { start: p.start, end: p.end, kind: p.kind.name().into(), name: p.kind.name().into(), energy: p.energy, color: None })
             .collect();
         PhrasesReply { user: false, items }
     })
@@ -258,9 +261,82 @@ fn phrases_save(app: State<'_, App>, lib: State<'_, Arc<Library>>, deck: usize, 
     for p in v.iter_mut() {
         p.name = p.name.trim().chars().take(40).collect();
         p.kind = p.kind.chars().take(20).collect();
+        // il colore scelto a mano: solo #rrggbb
+        p.color = p.color.take().filter(|c| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
     }
     lib.sections_put(&path, &serde_json::to_string(&v).map_err(|e| e.to_string())?);
     Ok(())
+}
+
+
+/// Un pezzo della forma d'onda degli stem: il segmento (o -1 per tutto il brano), la prima barra e i picchi dei 4 stem
+/// (batteria, basso, altro, voce) a `WAVE_RATE` barre al secondo.
+#[derive(Serialize)]
+struct StemWaveChunk {
+    j: i64,
+    start: usize,
+    data: Vec<Vec<u8>>,
+}
+
+#[derive(Serialize)]
+struct StemWaveReply {
+    rate: usize,
+    /// ci sono stem (in separazione o salvati) per questo brano
+    available: bool,
+    /// tutti i pezzi sono stati consegnati
+    complete: bool,
+    chunks: Vec<StemWaveChunk>,
+}
+
+/// Forma d'onda dei 4 stem del brano sul deck. `known`: i segmenti che l'interfaccia ha gia' (4294967295 = tutto il brano, da stem
+/// salvati). Durante la separazione arrivano i segmenti man mano che sono pronti; da stem salvati arriva tutto in una volta.
+#[tauri::command]
+async fn stems_wave(app: State<'_, App>, hub: State<'_, Arc<stems::Hub>>, deck: usize, known: Vec<usize>) -> Result<StemWaveReply, String> {
+    let none = StemWaveReply { rate: stems::WAVE_RATE, available: false, complete: false, chunks: vec![] };
+    if deck >= NUM_DECKS {
+        return Ok(none);
+    }
+    let path = match app.mixer.lock().decks[deck].track.as_ref() {
+        Some(t) => t.path.clone(),
+        None => return Ok(none),
+    };
+    // separazione in corso (o finita) per questo brano
+    if let Some(live) = hub.live[deck].lock().clone() {
+        if live.path == path {
+            let chunks = live
+                .peaks_since(&known)
+                .into_iter()
+                .map(|(j, start, d)| StemWaveChunk { j: j as i64, start, data: d.into_iter().collect() })
+                .collect();
+            return Ok(StemWaveReply { rate: stems::WAVE_RATE, available: true, complete: live.complete(), chunks });
+        }
+    }
+    if known.contains(&(u32::MAX as usize)) {
+        return Ok(StemWaveReply { rate: stems::WAVE_RATE, available: true, complete: true, chunks: vec![] });
+    }
+    // stem salvati: i picchi stanno in un piccolo file accanto agli stem; se manca (stem preparati prima di questa funzione) si calcola una
+    // volta dagli stem e si salva, senza tenerli in memoria
+    let (hubc, dir) = (hub.inner().clone(), app.dir.clone());
+    tauri::async_runtime::spawn_blocking(move || -> Result<StemWaveReply, String> {
+        let none = StemWaveReply { rate: stems::WAVE_RATE, available: false, complete: false, chunks: vec![] };
+        let Some(file) = stems::find_cached(&dir, &path) else { return Ok(none) };
+        let pk = match stems::read_wave(&file) {
+            Some(pk) => pk,
+            None => {
+                let mem = { hubc.cached[deck].lock().clone().filter(|(p, _)| *p == path).map(|(_, st)| st) };
+                let st = match mem {
+                    Some(st) => st,
+                    None => Arc::new(stems::load(&file)?),
+                };
+                let pk = stems::wave_of(&st);
+                stems::write_wave(&file, &pk);
+                pk
+            }
+        };
+        Ok(StemWaveReply { rate: stems::WAVE_RATE, available: true, complete: true, chunks: vec![StemWaveChunk { j: -1, start: 0, data: pk.into_iter().collect() }] })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1609,7 +1685,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             load_track, deck_cmd, fx_set, mixer_cmd, pad_load, pad_cmd, get_state, lib_scan, lib_add_files,
-            lib_search, lib_update_tags, phrases_get, phrases_save, lib_remove, playlists, playlist_create, playlist_rename, playlist_delete,
+            lib_search, lib_update_tags, phrases_get, phrases_save, stems_wave, lib_remove, playlists, playlist_create, playlist_rename, playlist_delete,
             playlist_add, playlist_remove, playlist_move, audio_info, audio_set, startup_files, grid_cmd,
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,

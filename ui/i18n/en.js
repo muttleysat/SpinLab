@@ -4,11 +4,26 @@
    Le frasi mancanti si trovano con:  python tools/i18n_extract.py */
 window.SL_I18N_EN = {
   exact: {
+    "clic: vai all'inizio · tasto destro: rinomina, tipo, colore, marker": "click: go to the start · right-click: rename, type, colour, markers",
+    "Colori degli stem": "Stem colours",
+    "I quattro colori degli stem (voce, batteria, basso, strumenti) nella forma d'onda e nel pannello STEMS.": "The four stem colours (vocals, drums, bass, instruments) in the waveform and in the STEMS panel.",
+    "Pastello": "Pastel",
+    "Tramonto": "Sunset",
+    "Oceano": "Ocean",
+    "Terra": "Earth",
+    "Vivace (originale)": "Vivid (original)",
+
+    "STEM": "STEM",
+    "Forma d'onda degli stem: voce, batteria, basso e strumenti su quattro corsie colorate (serve che gli stem siano pronti o in separazione)": "Stem waveform: vocals, drums, bass and instruments on four coloured lanes (the stems must be ready or being separated)",
+    "Gli stem di questo brano non sono ancora pronti: accendi la creazione automatica degli stem o creali dal menu col tasto destro del brano": "This track's stems are not ready yet: turn on automatic stem creation or create them from the track's right-click menu",
+
+    "Colore…": "Colour…",
+    "Torna al colore del tipo": "Back to the type's colour",
     "VISTA AMPIA": "WIDE VIEW",
     "Vista ampia: la forma d'onda mostra circa 90 secondi, per vedere piu' confini": "Wide view: the waveform shows about 90 seconds, to see more boundaries",
     "Sposta l'inizio di questa sezione sulla testina": "Move the start of this section to the playhead",
 
-    "Clic: vai all'inizio · doppio clic: rinomina · tasto destro: tipo e marker": "Click: go to the start · double-click: rename · right-click: type and markers",
+    "Click: go to the start · right-click: rename, type, colour, markers": "Click: go to the start · double-click: rename · right-click: type and markers",
     "Nessuna sezione: tasto destro sulla forma d'onda → «Nuovo marker qui»": "No sections: right-click the waveform → «New marker here»",
     "Sezione successiva del brano": "Next track section",
     "Sezione precedente del brano (o inizio di questa)": "Previous track section (or the start of this one)",

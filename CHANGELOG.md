@@ -2,6 +2,24 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 0.4.0 — 11 December 2026
+
+### Track structure
+- **Sections of the track** (intro, verse, pre-chorus, chorus, bridge, build, drop, breakdown, outro…) found from the beat grid and the bass, mid and high levels of the waveform (method from openDJ, GPL 2.0 or later), with an energy from 1 to 10.
+- **You can correct them**: every section is bounded by a marker you drag on the waveform or the overview (it snaps to the bars; Shift = single beat); rename, change the type (12 types with a colour), pick **any colour**, add or delete markers, move a section start to the playhead, restore the automatic analysis. Corrections are saved per track.
+- The big waveform and the overview take the **colour of each section**; the name is shown on a small tag.
+- **SECTIONS pad mode**: the platter gives way to a box of thin, semi-transparent tiles (4 x 2, banks A, B…): click to jump to the start of a section.
+- **MIDI**: Section 1…8, next and previous section; the controller pad LED can take the section's colour (option «Colour LEDs»).
+
+### Waveform of the stems
+- The waveform **shows the stems by itself** as soon as they exist (saved, or being separated in real time): the usual shape with the four stems overlaid. Muting or soloing a stem removes or isolates its layer. Parts not separated yet are grey and fill in as they are ready.
+- **Stem colours** in five palettes (pastel by default, sunset, ocean, earth and the original vivid one), chosen in Settings → Interface, and used in the STEMS panel too (icon, name, knob ring, M and S buttons).
+- The peaks are saved next to the stems in a small file, so the waveform appears at once.
+
+### Interface and performance
+- **Rajdhani** typeface for the whole interface, the menus and the texts drawn on the waveforms, included in the program (SIL Open Font License): same look on every computer, with no download.
+- Stem separation no longer burns processor between operations (ONNX Runtime thread spinning off) and uses fewer threads on PCs with many cores, leaving room for the interface and the audio.
+
 ## 0.3.0 — 29 November 2026
 
 ### Beatgrid and sampler

@@ -2,6 +2,24 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 0.4.0 — 11 dicembre 2026
+
+### Struttura del brano
+- **Sezioni del brano** (intro, verse, pre-chorus, chorus, bridge, build, drop, breakdown, outro…) trovate dalla griglia e dai livelli di bassi, medi e alti della forma d'onda (metodo di openDJ, GPL 2.0 o successiva), con un'energia da 1 a 10.
+- **Si possono correggere**: ogni sezione e' delimitata da un marker che si trascina sulla forma d'onda o sulla panoramica (si aggancia alle battute; Maiusc = singolo battito); si rinomina, si cambia il tipo (12 tipi con un colore), si sceglie **un colore qualsiasi**, si aggiungono e si tolgono marker, si sposta l'inizio di una sezione sulla testina, si ripristina l'analisi automatica. Le correzioni si salvano per brano.
+- La forma d'onda grande e la panoramica prendono il **colore di ogni sezione**; il nome e' su una piccola etichetta.
+- **Modalita' pad SEZIONI**: il piatto lascia il posto a un box di riquadri sottili e semitrasparenti (4 x 2, banchi A, B…): un clic salta all'inizio della sezione.
+- **MIDI**: Sezione 1…8, successiva e precedente; il LED del pad del controller puo' prendere il colore della sezione (opzione «LED a colori»).
+
+### Forma d'onda degli stem
+- La forma d'onda **mostra gli stem da sola** appena esistono (salvati, o in separazione in tempo reale): la forma di sempre con i quattro stem sovrapposti. Mutare o mettere in solo uno stem toglie o isola il suo strato. Le parti non ancora separate sono grigie e si riempiono man mano.
+- **Colori degli stem** in cinque palette (pastello di default, tramonto, oceano, terra e quella vivace originale), a scelta in Impostazioni → Interfaccia, usati anche nel pannello STEMS (icona, nome, anello della manopola, tasti M e S).
+- I picchi si salvano accanto agli stem in un piccolo file, cosi' la forma d'onda compare subito.
+
+### Interfaccia e prestazioni
+- Carattere **Rajdhani** per tutta l'interfaccia, i menu e i testi disegnati sulle forme d'onda, incluso nel programma (SIL Open Font License): stesso aspetto su ogni computer, senza scaricare niente.
+- La separazione degli stem non brucia piu' processore fra un'operazione e l'altra (niente spin dei thread di ONNX Runtime) e usa meno thread sui PC con molti core, lasciando spazio a interfaccia e audio.
+
 ## 0.3.0 — 29 novembre 2026
 
 ### Beatgrid e campionatore

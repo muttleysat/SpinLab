@@ -656,7 +656,7 @@ async function setDeckArt(i, path) {
 async function ejectDeck(i) {
   const d = decks[i];
   await dc(i, "unload");
-  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.phrases = []; d.phSeq = (d.phSeq || 0) + 1; d.scrub = null; d.art = null; d.meta = null; d.title_ = ""; d.loading = null; d.stText = "";
+  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.phrases = []; d.phSeq = (d.phSeq || 0) + 1; d.trackPath = null; d.stW = null; d.scrub = null; d.art = null; d.meta = null; d.title_ = ""; d.loading = null; d.stText = "";
   DK[i].art.style.backgroundImage = ""; DK[i].art.textContent = i + 1;
 }
 
@@ -676,7 +676,7 @@ async function loadTrack(i, path) {
   const d = decks[i], D = DK[i];
   // il deck si svuota subito: niente brano vecchio (ne' audio) mentre il nuovo si carica
   await dc(i, "unload");
-  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.phrases = []; d.phSeq = (d.phSeq || 0) + 1; d.scrub = null; d.art = null; d.stTouch = 0; d.stGains = [1, 1, 1, 1]; d.stMem = [1, 1, 1, 1];
+  d.wave = null; d.beats = []; d.labels = []; d.downbeat = 0; d.dur = 0; d.over = null; d.phrases = []; d.phSeq = (d.phSeq || 0) + 1; d.trackPath = null; d.stW = null; d.scrub = null; d.art = null; d.stTouch = 0; d.stGains = [1, 1, 1, 1]; d.stMem = [1, 1, 1, 1];
   d.meta = lib.rows.find((t) => t.path === path) || null;
   d.artPath = path;
   D.title.textContent = "Caricamento…"; D.artist.textContent = "";
@@ -690,6 +690,7 @@ async function loadTrack(i, path) {
     d.wave = info.wave; d.beats = info.beats; d.labels = info.labels || []; d.downbeat = info.downbeat; d.dur = info.duration; d.over = null; d.scrub = null;
     D.tempo._set(0.5);
     refreshPhrases(i);
+    d.trackPath = path; d.stW = null; d.stWNone = false; d.stWNext = 0; stemWaveSync(i);
     D.title.title = `Caricato in ${info.ms} ms (decodifica ${info.decode_ms} ms, analisi ${info.cached ? "dal database" : "calcolata ora"}, interfaccia ${Math.round(performance.now() - t0 - info.ms)} ms)`;
     if (info.ms + (performance.now() - t0 - info.ms) > 1500) toast(`Caricamento lento: ${D.title.title}`);
     d.title_ = d.meta?.title || info.name;
@@ -760,8 +761,10 @@ function drawZoom(i, pos) {
   d.zt0 = t0; d.zpps = pps; d.zpos = pos;
   // la waveform e' fatta di tessere gia' disegnate che scorrono: ridisegnare ogni fotogramma le ~2000 colonne costava piu' di 8 ms
   // (e il disegno blocca il thread dell'interfaccia: fotogrammi lenti e stato dal motore in ritardo). La parte gia' suonata e' piu' scura.
+  const stemsView = d.stW?.any;
   const px0 = t0 * pps, n0 = Math.floor(px0 / ZT), n1 = Math.floor((px0 + W - 1) / ZT), half = Math.round(W / 2);
-  for (let n = n0; n <= n1; n++) {
+  if (stemsView) drawStemLanes(g, d, t0, pps, W, H, W / Math.max(1, c.clientWidth));
+  for (let n = n0; n <= n1 && !stemsView; n++) {
     if ((n + 1) * ZT <= 0) continue;
     const dx = Math.round(n * ZT - px0);
     // a sinistra del punto di ascolto (gia' suonato) la tessera scurita, a destra quella normale
@@ -770,7 +773,7 @@ function drawZoom(i, pos) {
   }
   g.globalAlpha = 1;
   // la forma d'onda prende il colore della sezione in cui si trova: il colore si applica solo dove la tessera ha disegnato qualcosa
-  if (d.phrases?.length) {
+  if (d.phrases?.length && !stemsView) {
     g.save(); g.globalCompositeOperation = "source-atop";
     for (const p of d.phrases) {
       const x0 = (p.start - t0) * pps, x1 = (p.end - t0) * pps;
@@ -782,7 +785,7 @@ function drawZoom(i, pos) {
   // griglia: ogni linea e' un battito rilevato. Tempo forte (inizio battuta) piu' marcato.
   let lo = 0, hi = d.beats.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (d.beats[m] < t0) lo = m + 1; else hi = m; }
-  g.font = `${Math.round(H * 0.16)}px sans-serif`;
+  g.font = `500 ${Math.round(H * 0.17)}px ${UI_FONT}`;
   // con la finestra larga (vista di modifica delle sezioni) niente battiti singoli e solo una battuta ogni 4 o 8: altrimenti e' una selva di linee
   const barStep = win > 60 ? 8 : win > 24 ? 4 : 1;
   for (let b = lo; b < d.beats.length && d.beats[b] <= t0 + win; b++) {
@@ -794,7 +797,7 @@ function drawZoom(i, pos) {
   }
   // etichette BPM dove il tempo cambia (un brano a tempo fisso non ne ha)
   if (d.labels && d.labels.length) {
-    g.font = `bold ${Math.round(H * 0.15)}px sans-serif`;
+    g.font = `700 ${Math.round(H * 0.16)}px ${UI_FONT}`;
     for (const [lt, lb] of d.labels) {
       const x = Math.round((lt - t0) * pps), txt = String(Math.round(lb)), w = g.measureText(txt).width + 10;
       if (x + w < 0 || x > W) continue;
@@ -870,10 +873,80 @@ function buildOver(i, W, H) {
   return o;
 }
 
+/* ---- forma d'onda degli stem: quattro corsie (voce, batteria, basso, strumenti) al posto delle tre bande. I picchi li calcola il motore (stems.rs)
+   per ogni segmento separato; qui si richiedono a intervalli finche' sono tutti arrivati e si disegnano nella forma d'onda grande. */
+const STEM_ALL = 4294967295;
+async function stemWaveSync(i) {
+  const d = decks[i];
+  if (!d.dur || d.stWBusy) return;
+  const w = d.stW && d.stW.path === d.trackPath ? d.stW : (d.stW = null);
+  if (w?.complete) return;
+  d.stWBusy = true;
+  try {
+    const r = await inv("stems_wave", { deck: i, known: w ? [...w.have] : [] });
+    if (!r.available) { d.stWNone = true; d.stWNext = performance.now() + 4000; return; }   // niente stem: si riprova piu' tardi
+    d.stWNone = false;
+    const cur = d.stW && d.stW.path === d.trackPath ? d.stW : (d.stW = { path: d.trackPath, rate: r.rate, st: [0, 1, 2, 3].map(() => new Uint8Array(Math.ceil((d.dur + 1) * r.rate) + 8)), have: new Set(), cover: new Uint8Array(Math.ceil((d.dur + 1) * r.rate) + 8), complete: false, any: false });
+    for (const c of r.chunks) {
+      c.data.forEach((arr, s) => { const dst = cur.st[s]; for (let q = 0; q < arr.length && c.start + q < dst.length; q++) dst[c.start + q] = arr[q]; });
+      cur.cover.fill(1, c.start, Math.min(cur.cover.length, c.start + (c.data[0]?.length || 0)));
+      cur.have.add(c.j < 0 ? STEM_ALL : c.j); cur.any = true;
+    }
+    if (r.complete) cur.complete = true;
+  } catch (e) { /* motore non pronto: si riprova */ } finally { d.stWBusy = false; }
+}
+// la waveform degli stem compare da sola: stem salvati, o separazione in corso (parte da sola se il PC regge il tempo reale)
+setInterval(() => { for (let i = 0; i < activeDecks; i++) if (decks[i].dur && !(decks[i].stWNext > performance.now())) stemWaveSync(i); }, 1500);
+// Forma d'onda normale (specchiata, a colonne) con i quattro stem sovrapposti: ogni colonna ha uno strato per stem, dal piu' alto (dietro) al piu'
+// basso (davanti), nei colori del pannello STEMS. Segue i volumi del deck: uno stem muto sparisce, uno in solo resta da solo, e la forma
+// si abbassa con il volume. Dove gli stem non sono ancora pronti le colonne sono grigie. La parte gia' suonata e' piu' scura.
+function drawStemLanes(g, d, t0, pps, W, H, dpr) {
+  const w = d.stW, mid = H / 2, amp = mid * 0.95 / 255, step = 2, half = W / 2, gains = d.stGains || [1, 1, 1, 1];
+  const info = STEMS.map((st) => ({ si: st.k, col: st.c, name: st.n, g: Math.min(1, Math.max(0, gains[st.k] ?? 1)) }));
+  const layers = [[], [], [], []];   // livello -> [{x, h, col, dim, grey}]
+  for (let x = 0; x < W; x += step) {
+    const i0 = Math.max(0, Math.floor((t0 + x / pps) * w.rate)), i1 = Math.min(w.st[0].length - 1, Math.max(i0, Math.floor((t0 + (x + step) / pps) * w.rate)));
+    const dim = x + step / 2 < half;
+    if (!w.complete && !w.cover[Math.min(w.cover.length - 1, i0)]) {
+      const dw = d.wave, rr = dw.rate / w.rate, a0 = Math.floor(i0 * rr), a1 = Math.max(a0, Math.floor((i1 + 1) * rr) - 1);
+      let v = 0; for (let q = a0; q <= a1 && q < dw.lo.length; q++) v = Math.max(v, dw.lo[q], dw.mid[q], dw.hi[q] * 0.8);
+      if (v) layers[0].push({ x, h: v * amp, col: "#8d96ad", dim, grey: true });
+      continue;
+    }
+    const vs = [];
+    for (const f of info) {
+      if (f.g <= 0.001) continue;
+      const arr = w.st[f.si]; let v = 0; for (let q = i0; q <= i1; q++) if (arr[q] > v) v = arr[q];
+      if (v) vs.push({ v: v * f.g, col: f.col });
+    }
+    vs.sort((a, b) => b.v - a.v);
+    vs.forEach((e, L) => layers[L].push({ x, h: e.v * amp, col: e.col, dim }));
+  }
+  g.save();
+  for (const lay of layers) {
+    const groups = new Map();
+    for (const e of lay) { const k = e.col + (e.dim ? "d" : "l") + (e.grey ? "g" : ""); (groups.get(k) || groups.set(k, []).get(k)).push(e); }
+    for (const list of groups.values()) {
+      g.fillStyle = list[0].col; g.globalAlpha = (list[0].grey ? 0.32 : 0.88) * (list[0].dim ? 0.55 : 1);
+      g.beginPath(); for (const e of list) g.rect(e.x, mid - e.h, step, e.h * 2); g.fill();
+    }
+  }
+  // legenda: i quattro stem, spenti quelli muti
+  g.globalAlpha = 1; g.font = `700 ${Math.max(9, Math.round(H * 0.085))}px ${UI_FONT}`; g.textBaseline = "top";
+  let lx = 8 * dpr;
+  for (const f of info) {
+    g.globalAlpha = f.g > 0.001 ? 0.95 : 0.3; g.fillStyle = f.col; g.beginPath(); g.arc(lx + 4 * dpr, 12 * dpr, 3.5 * dpr, 0, 6.2832); g.fill();
+    g.fillStyle = "#fff"; g.fillText(f.name, lx + 11 * dpr, 6 * dpr); lx += 11 * dpr + g.measureText(f.name).width + 12 * dpr;
+  }
+  g.restore();
+}
 /* ---- struttura del brano: sezioni (intro, verse, chorus, drop...). Le calcola il motore (phrases.rs) dalla griglia e dalle bande della
    forma d'onda; l'utente le corregge: ogni sezione e' delimitata da un marker che si trascina con il mouse (sulla forma d'onda e sulla
    panoramica), si rinomina (doppio clic sulla fascia), se ne aggiungono con «Nuovo marker» e si tolgono. Le correzioni si salvano per
    brano nella libreria e l'analisi automatica non le tocca piu'. I pad della modalita' SEZIONI saltano all'inizio di ogni sezione. */
+// carattere dei testi disegnati sulle forme d'onda (lo stesso dell'interfaccia: vedi style.css)
+const UI_FONT = 'Rajdhani, "Segoe UI", system-ui, sans-serif';
+try { ["500", "600", "700"].forEach((w) => document.fonts?.load(`${w} 14px Rajdhani`)); } catch (e) { /* se non carica restano i caratteri di sistema */ }
 const PHRASE_KINDS = [["intro", "Intro"], ["verse", "Verse"], ["prechorus", "Pre-chorus"], ["chorus", "Chorus"], ["postchorus", "Post-chorus"], ["bridge", "Bridge"],
   ["build", "Build"], ["drop", "Drop"], ["groove", "Groove"], ["breakdown", "Breakdown"], ["break", "Break"], ["outro", "Outro"]];
 const PHRASE_LABEL = Object.fromEntries(PHRASE_KINDS);
@@ -888,7 +961,7 @@ function phraseKindOf(text) {
 }
 const phraseText = (p) => String(PHRASE_LABEL[p.name] || p.name || PHRASE_LABEL[p.kind] || "");
 const phraseName = (p) => String(PHRASE_LABEL[p.name] || p.name || PHRASE_LABEL[p.kind] || "").toUpperCase();
-const phraseCol = (p) => PHRASE_COL[p.kind] || PHRASE_COL.custom;
+const phraseCol = (p) => (/^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : PHRASE_COL[p.kind] || PHRASE_COL.custom);
 async function refreshPhrases(i) {
   const d = decks[i], seq = (d.phSeq = (d.phSeq || 0) + 1);
   try {
@@ -900,7 +973,7 @@ async function refreshPhrases(i) {
 const phEnds = (d) => d.phrases.forEach((p, k) => { p.end = k + 1 < d.phrases.length ? d.phrases[k + 1].start : d.dur; });
 async function phSave(i) {
   const d = decks[i]; phEnds(d); d.phUser = true;
-  try { await inv("phrases_save", { deck: i, items: d.phrases.map((p) => ({ start: p.start, end: p.end, kind: p.kind, name: p.name, energy: p.energy || 5 })) }); }
+  try { await inv("phrases_save", { deck: i, items: d.phrases.map((p) => ({ start: p.start, end: p.end, kind: p.kind, name: p.name, energy: p.energy || 5, color: p.color || null })) }); }
   catch (e) { toast("Non riesco a salvare le sezioni: " + e); }
   renderPads(i);
 }
@@ -923,10 +996,23 @@ async function phRename(i, idx) {
   if (v == null || !v.trim()) return;
   const k = phraseKindOf(v);
   p.name = k || v.trim();
-  if (k) p.kind = k; else if (!PHRASE_COL[p.kind]) p.kind = "custom";
+  if (k) { p.kind = k; p.color = null; } else if (!PHRASE_COL[p.kind]) p.kind = "custom";
   await phSave(i);
 }
-async function phSetKind(i, idx, kind) { const p = decks[i].phrases[idx]; if (!p) return; p.kind = kind; p.name = kind; await phSave(i); }
+async function phSetKind(i, idx, kind) { const p = decks[i].phrases[idx]; if (!p) return; p.kind = kind; p.name = kind; p.color = null; await phSave(i); }
+// colore a scelta della sezione: apre il selettore di colori del sistema accanto al punto cliccato (la finestra dei colori si apre vicino al
+// campo: se il campo e' fuori schermo non si vede); mentre lo muovi la forma d'onda cambia subito, alla fine si salva
+function phPickColor(i, idx, ev) {
+  const p = decks[i].phrases[idx]; if (!p) return;
+  let inp = document.getElementById("phColorInput");
+  if (!inp) { inp = document.createElement("input"); inp.type = "color"; inp.id = "phColorInput"; document.body.appendChild(inp); }
+  const x = Math.min(innerWidth - 40, Math.max(0, ev?.clientX ?? innerWidth / 2)), y = Math.min(innerHeight - 40, Math.max(0, ev?.clientY ?? innerHeight / 2));
+  inp.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:22px;height:22px;opacity:.01;border:0;padding:0;z-index:9999`;
+  inp.value = phraseCol(p);
+  inp.oninput = () => { p.color = inp.value; };
+  inp.onchange = () => { p.color = inp.value; phSave(i); inp.style.cssText = "display:none"; };
+  try { inp.showPicker(); } catch (err) { inp.click(); }
+}
 async function phAdd(i, t, free) {
   const d = decks[i]; if (!d.dur) return;
   t = phSnap(d, t, free);
@@ -1001,6 +1087,8 @@ function phMenu(e, i, idx, t) {
   if (p) {
     items.push([`Rinomina «${phraseName(p)}»…`, () => phRename(i, idx)]);
     PHRASE_KINDS.forEach(([k, label]) => items.push([`Tipo: ${label}`, () => phSetKind(i, idx, k)]));
+    items.push(["Colore…", () => phPickColor(i, idx, e)]);
+    if (p.color) items.push(["Torna al colore del tipo", async () => { p.color = null; await phSave(i); }]);
     items.push("-");
   }
   items.push(["Nuovo marker qui", () => phAdd(i, t ?? decks[i].snap?.pos ?? 0, e.shiftKey)]);
@@ -1028,7 +1116,7 @@ function renderSecList(i) {
   for (let q = 0; q < 8; q++) {
     const k = d.secPage * 8 + q, p = d.phrases?.[k];
     html += p
-      ? `<div class="sectile" data-k="${k}" data-noi18n style="--hc:${phraseCol(p)}" title="${esc(phraseText(p))} · ${secTime(p.start)} · clic: vai all'inizio · doppio clic: rinomina · tasto destro: tipo e marker"><span class="stn">${esc(phraseText(p))}</span><span class="stb">${play}</span></div>`
+      ? `<div class="sectile" data-k="${k}" data-noi18n style="--hc:${phraseCol(p)}" title="${esc(phraseText(p))} · ${secTime(p.start)} · clic: vai all'inizio · tasto destro: rinomina, tipo, colore, marker"><span class="stn">${esc(phraseText(p))}</span><span class="stb">${play}</span></div>`
       : `<div class="sectile empty"><span class="stn">&nbsp;</span><span class="stb"></span></div>`;
   }
   html += `<div class="secfoot"><button data-sp="-1" ${d.secPage <= 0 ? "disabled" : ""}>&lsaquo;</button><span>BANK ${secBank(d.secPage)}</span><button data-sp="1" ${d.secPage >= pages - 1 ? "disabled" : ""}>&rsaquo;</button>`
@@ -1065,8 +1153,9 @@ function bindPhrases(i) {
       if (idx > 0) { e.stopImmediatePropagation(); e.preventDefault(); phStartDrag(i, cv, idx, e); }
       else if (cv === D.zoomCv) { const k = phStripIdx(i, cv, e); if (k >= 0) { e.stopImmediatePropagation(); click = { x: e.clientX, y: e.clientY, sec: d.phrases[k] }; } }
     }, true);
-    // doppio clic su un'etichetta (o sulla fascia della panoramica): rinomina; altrove sulla forma d'onda resta il ripristino dello zoom
-    cv.addEventListener("dblclick", (e) => { const k = phStripIdx(i, cv, e); if (k >= 0) { e.stopImmediatePropagation(); phRename(i, k); } }, true);
+    // il doppio clic su un'etichetta (o sulla fascia della panoramica) non fa niente di piu' del clic (non rinomina: si rinomina dal menu col
+    // tasto destro); non deve nemmeno azzerare lo zoom come altrove sulla forma d'onda
+    cv.addEventListener("dblclick", (e) => { if (phStripIdx(i, cv, e) >= 0) e.stopImmediatePropagation(); }, true);
     cv.addEventListener("contextmenu", (e) => {
       if (!d.dur) return;
       e.preventDefault();
@@ -1088,7 +1177,6 @@ function bindPhrases(i) {
     if (sa && !sa.disabled) { if (sa.dataset.sa === "add") phAdd(i, currentPos(i), false); else if (sa.dataset.sa === "wide") phEdit(i, !d.secEdit); else phReset(i); return; }
     const r = e.target.closest(".sectile[data-k]"); if (r) dc(i, "seek", d.phrases[+r.dataset.k].start);
   });
-  panel.addEventListener("dblclick", (e) => { const r = e.target.closest(".sectile[data-k]"); if (r) phRename(i, +r.dataset.k); });
   panel.addEventListener("contextmenu", (e) => { const r = e.target.closest(".sectile[data-k]"); e.preventDefault(); if (!r) return; const k = +r.dataset.k; phMenu(e, i, k, d.phrases[k]?.start); });
   const bar = D.r("secbar");
   D.r("secedit").onclick = () => phEdit(i, !d.secEdit);
@@ -1113,7 +1201,7 @@ function tintPhrases(g, d, x, y, h, W, alpha) {
 function drawPhraseStrip(g, d, x, y, h, W, labels, dpr) {
   if (!d.phrases?.length) return;
   g.save();
-  g.font = `700 ${Math.max(9, Math.round(h * 0.6))}px system-ui, sans-serif`; g.textBaseline = "middle";
+  g.font = `700 ${Math.max(10, Math.round(h * 0.66))}px ${UI_FONT}`; g.textBaseline = "middle";
   for (const p of d.phrases) {
     const x0 = x(p.start), x1 = x(p.end);
     if (x1 < 0 || x0 > W) continue;
@@ -1130,7 +1218,7 @@ function drawPhraseTags(g, d, x, H, W, dpr) {
   if (!d.phrases?.length) return;
   g.save();
   const fs = Math.max(10, Math.round(H * 0.11)), th = Math.round(fs * 1.5), y = H - th - 4 * dpr;
-  g.font = `700 ${fs}px system-ui, sans-serif`; g.textBaseline = "middle";
+  g.font = `700 ${Math.round(fs * 1.08)}px ${UI_FONT}`; g.textBaseline = "middle";
   d.phrases.forEach((p, idx) => {
     const x0 = x(p.start), x1 = x(p.end);
     if (x1 < 0 || x0 > W) return;
@@ -1928,7 +2016,20 @@ makeKnob($("#fxFb"), { value: 0.5, def: 0.5, onChange: (v) => { decks[target].fx
 makeKnob($("#fxMix"), { value: 0.5, def: 0.5, onChange: (v) => { decks[target].fx.wet = v; decks[target].sendFx(); } });
 
 /* ---- stem: un fader per stem (con muto e solo) sul deck selezionato. La separazione parte in anticipo; il cambio e' immediato */
-const STEMS = [{ n: "VOCALS", k: 3, c: "#b06cff", ic: IC.mic }, { n: "DRUMS", k: 0, c: "#18b6ff", ic: IC.drum }, { n: "BASS", k: 1, c: "#ff3b4e", ic: IC.bass }, { n: "INSTR", k: 2, c: "#ff9a1a", ic: IC.inst }];
+/* colori degli stem: una palette (a scelta in Impostazioni → Interfaccia) per [indice dello stem nel motore: 3 voce, 0 batteria, 1 basso, 2 altro].
+   Gli stessi colori stanno nella forma d'onda (strati sovrapposti) e nel pannello STEMS (icona, nome, anello della manopola, tasti M e S) */
+const STEM_PALETTES = {
+  soft: { name: "Pastello", c: { 3: "#c3a6f2", 0: "#7fc4e6", 1: "#ee8f95", 2: "#efc98a" } },
+  sunset: { name: "Tramonto", c: { 3: "#ff8fc0", 0: "#ffb48e", 1: "#8b7bff", 2: "#62cfc4" } },
+  ocean: { name: "Oceano", c: { 3: "#a9d6ff", 0: "#58b4d9", 1: "#4f7fe0", 2: "#7fe0c4" } },
+  earth: { name: "Terra", c: { 3: "#e6b9a6", 0: "#d8b567", 1: "#a8735a", 2: "#86ad92" } },
+  vivid: { name: "Vivace (originale)", c: { 3: "#b06cff", 0: "#18b6ff", 1: "#ff3b4e", 2: "#ff9a1a" } },
+};
+let STEM_PAL = "soft";
+try { const k = localStorage.getItem("spinlab.stemPal"); if (STEM_PALETTES[k]) STEM_PAL = k; } catch (e) {}
+const stemCol = (k) => STEM_PALETTES[STEM_PAL].c[k];
+const STEMS = [{ n: "VOCALS", k: 3, ic: IC.mic }, { n: "DRUMS", k: 0, ic: IC.drum }, { n: "BASS", k: 1, ic: IC.bass }, { n: "INSTR", k: 2, ic: IC.inst }].map((x) => ({ ...x, get c() { return stemCol(this.k); } }));
+const applyStemColors = () => $$("#stemCols .stcol").forEach((col) => col.style.setProperty("--sc", stemCol(+col.dataset.k)));
 let stemTimer = 0;
 function sendStems(i) {
   clearTimeout(stemTimer);
@@ -1950,6 +2051,14 @@ $$("#stemCols [data-s]").forEach((b) => (b.onclick = () => {
   if (solo) d.stGains = d.stMem.map((g) => g || 1); else d.stGains = d.stGains.map((_, j) => (j === k ? d.stMem[j] || 1 : 0));
   touchStems(target);
 }));
+applyStemColors();
+{
+  const sel = $("#stemPal");
+  if (sel) {
+    sel.innerHTML = Object.entries(STEM_PALETTES).map(([k, v]) => `<option value="${k}" ${k === STEM_PAL ? "selected" : ""}>${v.name}</option>`).join("");
+    sel.onchange = () => { STEM_PAL = sel.value; try { localStorage.setItem("spinlab.stemPal", STEM_PAL); } catch (e) {} applyStemColors(); };
+  }
+}
 const PRESETS = { acap: [0, 0, 0, 1], inst: [1, 1, 1, 0], all: [1, 1, 1, 1] };
 $$("[data-preset]").forEach((b) => (b.onclick = () => { const d = decks[target]; d.stGains = [...PRESETS[b.dataset.preset]]; d.stGains.forEach((g, k) => { if (g > 0) d.stMem[k] = 1; }); touchStems(target); }));
 function updateStemsUI(force) {

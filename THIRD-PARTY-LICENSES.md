@@ -10,6 +10,11 @@ Windows, `libmp3lame.dylib` su macOS) e caricata a richiesta. La libreria e' sot
 versione compatibile. I sorgenti ufficiali sono su https://lame.sourceforge.io e gli script con cui e' stata costruita sono nel
 repository del progetto (`tools/build_lame_dll.py`, `tools/build_lame_mac.sh`). Il testo della licenza e' in `licenses/LICENSE-LAME.txt`.
 
+### Rajdhani (carattere dell'interfaccia) - SIL Open Font License 1.1
+Il carattere dell'interfaccia e' Rajdhani, copyright (c) 2014 Indian Type Foundry (https://fonts.google.com/specimen/Rajdhani), incluso
+come file separati (`assets/fonts/rajdhani-*.woff2`). La licenza SIL OFL 1.1 permette di usarlo, includerlo e ridistribuirlo; il testo
+e' in `licenses/OFL-Rajdhani.txt`.
+
 ### FFmpeg (video e formati) - LGPL (2.1 o successiva; LGPL 3 per la build Windows)
 SpinLab include FFmpeg (https://ffmpeg.org) come programma separato (`ffmpeg.exe` su Windows, `ffmpeg` su macOS), solo in una build LGPL
 senza componenti GPL ne' non liberi. Lo usa per le copie di lavoro dei video, le misure di prestazioni, la registrazione in MP4 e la

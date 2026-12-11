@@ -88,28 +88,71 @@ pub fn has_cached(dir: &Path, track: &str) -> bool {
     find_cached(dir, track).is_some()
 }
 
+/// File dei picchi per la forma d'onda degli stem, accanto al file degli stem: piccolo (4 stem x 200 barre al secondo) e si legge subito,
+/// senza decodificare gli stem (sono centinaia di MB in memoria) a ogni caricamento del brano.
+fn wave_path(stems_file: &Path) -> PathBuf {
+    let mut s = stems_file.as_os_str().to_os_string();
+    s.push(".wave");
+    PathBuf::from(s)
+}
+
+/// I picchi dei 4 stem (batteria, basso, altro, voce) di tutto il brano.
+pub fn wave_of(st: &Stems) -> [Vec<u8>; 4] {
+    [0, 1, 2, 3].map(|s| stem_peaks(&st.data[s], 0).1)
+}
+
+pub fn write_wave(stems_file: &Path, pk: &[Vec<u8>; 4]) {
+    let n = pk[0].len();
+    let mut out = Vec::with_capacity(8 + 4 * n);
+    out.extend_from_slice(b"SLW1");
+    out.extend_from_slice(&(n as u32).to_le_bytes());
+    for p in pk {
+        out.extend_from_slice(&p[..n.min(p.len())]);
+        out.resize(out.len() + n.saturating_sub(p.len()), 0);
+    }
+    let _ = std::fs::write(wave_path(stems_file), out);
+}
+
+pub fn read_wave(stems_file: &Path) -> Option<[Vec<u8>; 4]> {
+    let b = std::fs::read(wave_path(stems_file)).ok()?;
+    if b.len() < 8 || &b[..4] != b"SLW1" {
+        return None;
+    }
+    let n = u32::from_le_bytes(b[4..8].try_into().ok()?) as usize;
+    if b.len() != 8 + 4 * n {
+        return None;
+    }
+    Some([0, 1, 2, 3].map(|s| b[8 + s * n..8 + (s + 1) * n].to_vec()))
+}
+
 /// Salva gli stem di un brano nella cartella «stems» della libreria (se non e' scrivibile, nella cache dell'app).
 pub fn save_for(dir: &Path, track: &str, st: &Stems) -> Result<PathBuf, String> {
     if let Some(p) = library_path(track) {
         if save(&p, st).is_ok() {
             // una vecchia copia nella cache dell'app non serve piu'
             let _ = std::fs::remove_file(cache_path(dir, track));
+            write_wave(&p, &wave_of(st));
             return Ok(p);
         }
     }
     let p = cache_path(dir, track);
-    save(&p, st).map(|_| p)
+    save(&p, st).map(|_| {
+        write_wave(&p, &wave_of(st));
+        p
+    })
 }
 
 /// Elimina gli stem preparati di un brano (cartella «stems» e vecchia cache).
 pub fn delete_for(dir: &Path, track: &str) {
     if let Some(p) = library_path(track) {
         let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(wave_path(&p));
         if let Some(parent) = p.parent() {
             let _ = std::fs::remove_dir(parent); // solo se vuota
         }
     }
     let _ = std::fs::remove_file(cache_path(dir, track));
+    let _ = std::fs::remove_file(wave_path(&cache_path(dir, track)));
 }
 
 const MODEL_URL: &str = "https://huggingface.co/adowu/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx";
@@ -323,6 +366,10 @@ fn open_with(model: &Path, gpu: Option<u8>) -> Result<Session, String> {
     let env = ENV.get_or_init(|| ort::init().build().map_err(|e| e.to_string())).as_ref().map_err(|e| e.clone())?;
     // su Android 4 thread separano veloci come 6 o 8 (misurato su S26 Ultra) e lasciano liberi i core per audio e interfaccia
     let mut threads = if cfg!(target_os = "android") { 4 } else { std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 12) };
+    // sui PC con tanti processori logici (SMT) bastano i core fisici e un po' meno: lasciano spazio a interfaccia e audio
+    if cfg!(not(any(target_os = "android", target_os = "macos"))) {
+        threads = (std::thread::available_parallelism().map_or(4, |n| n.get()) * 2 / 3).clamp(2, 8);
+    }
     // Apple Silicon: solo i core performance. Con anche i core a basso consumo ogni passo del modello aspetta i piu' lenti
     // (niente velocita' in piu') e il processore resta tutto acceso, quindi scalda di piu'
     if let Some(p) = pace::performance_cores() {
@@ -334,7 +381,10 @@ fn open_with(model: &Path, gpu: Option<u8>) -> Result<Session, String> {
         threads = n;
     }
     eprintln!("stem: {threads} thread");
+    // niente attesa attiva fra un'operazione e l'altra: di default i thread di ONNX Runtime restano in spin e bruciano processore anche
+    // quando non calcolano, togliendo tempo all'interfaccia (la forma d'onda scattava a ogni segmento separato)
     let mut b = Session::builder(env).map_err(|e| e.to_string())?.with_intra_threads(threads).map_err(|e| e.to_string())?;
+    b = b.with_intra_op_spinning(false).map_err(|e| e.to_string())?;
     if let Some(attempt) = gpu {
         b = b
             .with_memory_pattern(false)
@@ -477,7 +527,36 @@ pub struct SegOut {
     pub st: [Vec<i16>; 4],
 }
 
+/// Barre al secondo della forma d'onda degli stem (la forma d'onda del brano ne ha 400: qui basta la meta', gli stem sono 4).
+pub const WAVE_RATE: usize = 200;
+
+/// Picchi di un tratto di stem (i16 stereo interleaved a 44,1 kHz) in barre da 1/WAVE_RATE s, allineate al tempo dall'inizio del brano:
+/// la prima barra intera dopo `first_frame`. Ogni valore e' la radice quadrata del picco (0..255), come la forma d'onda del brano.
+/// Ritorna (indice della prima barra, valori).
+pub fn stem_peaks(data: &[i16], first_frame: usize) -> (usize, Vec<u8>) {
+    let bin = SR as f64 / WAVE_RATE as f64;
+    let b0 = (first_frame as f64 / bin).ceil() as usize;
+    let mut out = Vec::new();
+    let mut b = b0;
+    loop {
+        let (a, z) = (((b as f64 * bin).round() as usize).saturating_sub(first_frame), (((b + 1) as f64 * bin).round() as usize).saturating_sub(first_frame));
+        if z * 2 > data.len() || a >= z {
+            break;
+        }
+        let mut pk = 0i32;
+        for f in a..z {
+            pk = pk.max((data[f * 2] as i32).abs()).max((data[f * 2 + 1] as i32).abs());
+        }
+        // 0,7 del fondo scala vale 255: gli stem restano confrontabili fra loro
+        out.push(((pk as f32 / 32768.0 / 0.7).min(1.0).sqrt() * 255.0) as u8);
+        b += 1;
+    }
+    (b0, out)
+}
+
 struct LiveInner {
+    /// picchi di ogni stem (batteria, basso, altro, voce) per segmento pronto: (prima barra, valori)
+    peaks: Vec<Option<(usize, [Vec<u8>; 4])>>,
     segs: Vec<Option<Arc<SegOut>>>,
     /// brano a 44,1 kHz con gli stem scelti dove pronti, l'originale altrove
     mixed: Vec<f32>,
@@ -520,7 +599,7 @@ impl Live {
             gains: [1.0f32, 1.0, 1.0, 1.0].map(|g| AtomicU32::new(g.to_bits())),
             done: AtomicUsize::new(0),
             alive: AtomicBool::new(true),
-            inner: parking_lot::Mutex::new(LiveInner { segs: vec![None; n], mixed: mix44.clone(), view: base, grave: vec![] }),
+            inner: parking_lot::Mutex::new(LiveInner { peaks: (0..n).map(|_| None).collect(), segs: vec![None; n], mixed: mix44.clone(), view: base, grave: vec![] }),
             mix44,
         }
     }
@@ -620,7 +699,13 @@ impl Live {
 
     /// arriva un segmento: entra nell'audio del deck se gli stem sono attivi
     pub fn on_segment(&self, j: usize, out: SegOut, publish: &PublishFn) {
+        // i picchi per la forma d'onda degli stem (si leggono con peaks_since)
+        let first = j * STRIDE;
+        let pk = [0, 1, 2, 3].map(|s| stem_peaks(&out.st[s], first));
+        let start = pk[0].0;
+        let peaks = (start, pk.map(|p| p.1));
         let mut g = self.inner.lock();
+        g.peaks[j] = Some(peaks);
         g.segs[j] = Some(Arc::new(out));
         self.done.fetch_add(1, Ordering::SeqCst);
         if self.active() {
@@ -651,6 +736,17 @@ impl Live {
     /// gli stem sono diversi dal brano intero?
     pub fn active(&self) -> bool {
         self.gains().iter().any(|g| *g < 0.999)
+    }
+
+    /// I picchi dei segmenti pronti che il chiamante non ha ancora (`known`: indici dei segmenti che ha): (segmento, prima barra, picchi).
+    pub fn peaks_since(&self, known: &[usize]) -> Vec<(usize, usize, [Vec<u8>; 4])> {
+        let g = self.inner.lock();
+        g.peaks
+            .iter()
+            .enumerate()
+            .filter(|(j, p)| p.is_some() && !known.contains(j))
+            .filter_map(|(j, p)| p.as_ref().map(|(s, v)| (j, *s, v.clone())))
+            .collect()
     }
 
     pub fn complete(&self) -> bool {
@@ -1269,5 +1365,46 @@ mod tests {
         assert!(rms(&v[a..a + 88200]) < rms(&mix44[a..a + 88200]));
         assert!(dt.as_secs_f32() < 15.0);
         live.alive.store(false, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod peaks_tests {
+    use super::*;
+
+    /// il file dei picchi accanto agli stem si scrive e si rilegge uguale; un file rovinato o mancante dice None
+    #[test]
+    fn the_peaks_file_roundtrips() {
+        let dir = std::env::temp_dir().join(format!("spinlab_wave_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("x.stems");
+        assert!(read_wave(&f).is_none());
+        let pk = [vec![1u8, 2, 3], vec![4, 5, 6], vec![7, 8, 9], vec![10, 11, 12]];
+        write_wave(&f, &pk);
+        assert_eq!(read_wave(&f), Some(pk));
+        std::fs::write(wave_path(&f), b"SLW1\x03\x00\x00\x00abc").unwrap();
+        assert!(read_wave(&f).is_none(), "lunghezza sbagliata");
+    }
+
+    /// i picchi degli stem: una barra ogni 1/WAVE_RATE s, allineate al tempo dall'inizio del brano, con la radice quadrata del livello
+    #[test]
+    fn stem_peaks_follow_the_level_and_the_clock() {
+        // 2 s di stem: silenzio per 1 s, poi un tono a meta' scala
+        let mut d = vec![0i16; 2 * SR as usize * 2];
+        for f in SR as usize..2 * SR as usize {
+            d[f * 2] = 16384;
+            d[f * 2 + 1] = -16384;
+        }
+        let (b0, p) = stem_peaks(&d, 0);
+        assert_eq!(b0, 0);
+        assert!(p.len() >= 2 * WAVE_RATE - 1, "{}", p.len());
+        assert!(p[..WAVE_RATE - 2].iter().all(|&v| v == 0), "il silenzio vale 0");
+        let loud = p[WAVE_RATE + 5];
+        // 0,5 / 0,7 = 0,714 -> radice 0,845 -> 215
+        assert!((loud as i32 - 215).abs() <= 2, "{loud}");
+        // un segmento che parte a meta' secondo: la prima barra e' quella che cade dopo l'inizio, allineata al tempo
+        let (b1, q) = stem_peaks(&d[SR as usize..], SR as usize / 2);
+        assert_eq!(b1, WAVE_RATE / 2);
+        assert!(q.iter().all(|&v| v > 200 || v == 0));
     }
 }
