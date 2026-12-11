@@ -163,6 +163,10 @@
         <div class="knobwrap"><div class="knob" id="fxFb"></div><span id="fxL2">FEEDBACK</span></div>
         <div class="knobwrap"><div class="knob" id="fxMix"></div><span id="fxL3">MIX</span></div>
       </div>
+      <div class="fxknobs fxknobs2">
+        <div class="knobwrap"><div class="knob" id="fxP3"></div><span id="fxL4">—</span></div>
+        <div class="knobwrap" title="Filtro sul solo suono dell'effetto (non tocca il brano): a sinistra passa-basso, a destra passa-alto"><div class="knob" id="fxWf"></div><span id="fxL5">FILTER</span></div>
+      </div>
     </div>
     <div id="libInfo" title="Informazioni sul brano selezionato nella libreria o nella playlist"><div class="li-empty">Seleziona un brano nella libreria</div></div>
   </aside>
@@ -297,6 +301,7 @@ SOFTWARE.</pre></details>
   <div class="spane" id="sp-ui" hidden>
     <label>Lingua<select id="uiLang"><option value="auto">Automatica (lingua del sistema)</option><option value="it" data-noi18n>Italiano</option><option value="en" data-noi18n>English</option></select></label>
     <label>Colori degli stem<select id="stemPal"></select></label>
+    <label class="chk" title="Toglie il piatto e il braccio: al loro posto stanno i pad, il loop, CUE/PLAY e i tasti rotondi. Zolthar (le sezioni del brano) prende il posto dei pad"><input type="checkbox" id="noJog"> Senza jogwheel (pad al posto del piatto)</label>
     <p class="hint">I quattro colori degli stem (voce, batteria, basso, strumenti) nella forma d'onda e nel pannello STEMS.</p>
     <p class="hint">La lingua cambia subito. Automatica usa l'italiano se il sistema è in italiano, altrimenti l'inglese.</p>
     <div id="uiModeBox">
@@ -325,6 +330,7 @@ SOFTWARE.</pre></details>
   <div class="spane" id="sp-midi" hidden>
     <p class="hint" style="margin-top:0"><a href="#" data-help="controller-midi">Guida al controller MIDI</a> (SHIFT, livelli dei pad, encoder, jog). Collega il controller, premi «Learn» accanto a una funzione e muovi o premi il controllo da assegnare. Funziona con qualsiasi controller MIDI. I tasti con SHIFT si assegnano con la casella SHIFT dopo aver assegnato il tasto SHIFT stesso.</p>
     <div class="mmtop"><span>Collegati:</span> <b id="mmPorts">—</b></div>
+    <div class="mmtop"><span>Profilo del controller:</span> <select id="ctlSel"></select> <button id="ctlApply" title="Carica la mappatura pronta del controller scelto (sostituisce quella attuale)">Applica</button> <i id="ctlCur"></i></div>
     <div class="mmtop"><span>Ultimo messaggio:</span> <code id="mmMon">— muovi un controllo —</code></div>
     <div class="mmtop"><span>Uscita LED:</span> <select id="mmOut"></select>
       <label title="Per i pad delle sezioni del brano: il LED riceve un valore MIDI che dipende dal colore della sezione (la tonalita', da 1 a 127). Serve un controller con pad a colori; la tabella dei colori di ogni modello si regola con le prove sul controller"><input type="checkbox" id="mmLedCol"> LED a colori (sezioni)</label>
@@ -350,7 +356,9 @@ SOFTWARE.</pre></details>
 <script src="video.js"></script>
 <script src="video-rec.js"></script>
 <script src="midi.js"></script>
+<script src="controllers.js"></script>
 <script src="live.js"></script>
+<script src="nojog.js"></script>
 <script src="automix.js"></script>
 <script src="cockpit.js"></script>
 <script src="mobile.js"></script>

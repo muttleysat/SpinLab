@@ -443,12 +443,13 @@ function describeMsg(m) {
 /* ---------------------------------------------------------------- salvataggio */
 let saveT = 0;
 function mapJson() {
-  return JSON.stringify({ v: 1, out: MM.out ?? null, ledColor: !!MM.ledColor, jogTicks: MM.jogTicks, ignore: [...MM.ign], bindings: MM.bindings.map(({ a, k, m, sh, ly, port, ledOn, ledOff }) => ({ a, k, m, sh, ly: ly || "", port, ledOn, ledOff })) }, null, 1);
+  return JSON.stringify({ v: 1, profile: MM.profile || "", out: MM.out ?? null, ledColor: !!MM.ledColor, jogTicks: MM.jogTicks, ignore: [...MM.ign], bindings: MM.bindings.map(({ a, k, m, sh, ly, port, ledOn, ledOff }) => ({ a, k, m, sh, ly: ly || "", port, ledOn, ledOff })) }, null, 1);
 }
 function saveMap() { clearTimeout(saveT); saveT = setTimeout(() => inv("midi_map_set", { json: mapJson() }).catch(() => {}), 300); }
 function loadMapText(t) {
   const j = JSON.parse(t);
   MM.bindings = (j.bindings || []).filter((b) => ACT[b.a] && /^[ncp]:\d+:\d+$/.test(b.k)).map((b) => ({ a: b.a, k: b.k, m: b.m || "btn", sh: !!b.sh, ly: LAYERS.some((l) => l[0] === b.ly) ? b.ly : "", port: b.port || "", ledOn: b.ledOn ?? 127, ledOff: b.ledOff ?? 0 }));
+  MM.profile = j.profile || "";
   if (j.out !== undefined) MM.out = j.out === null ? undefined : j.out;
   if (j.jogTicks) MM.jogTicks = j.jogTicks;
   MM.ledColor = !!j.ledColor;

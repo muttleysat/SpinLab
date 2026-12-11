@@ -4,6 +4,8 @@
    Le frasi mancanti si trovano con:  python tools/i18n_extract.py */
 window.SL_I18N_EN = {
   exact: {
+    "Filtro sul solo suono dell'effetto (non tocca il brano): a sinistra passa-basso, a destra passa-alto": "Filter on the effect sound only (the track is untouched): low-pass to the left, high-pass to the right",
+
     "DIRETTA": "LIVE",
     "Servizio": "Service",
     "Indirizzo del server": "Server address",
@@ -71,6 +73,8 @@ window.SL_I18N_EN = {
 
     // ---------------------------------------------------------------- sezioni del brano
     "SEZIONI": "SECTIONS",
+    "Senza jogwheel (pad al posto del piatto)": "No jog wheel (pads instead of the platter)",
+    "Toglie il piatto e il braccio: al loro posto stanno i pad, il loop, CUE/PLAY e i tasti rotondi. Zolthar (le sezioni del brano) prende il posto dei pad": "Removes the platter and tonearm: pads, loop, CUE/PLAY and the round buttons take their place. Zolthar (track sections) replaces the pads",
     "Sezioni del brano": "Track sections",
     "+ MARKER": "+ MARKER",
     "RIPRISTINA": "RESET",
@@ -377,6 +381,12 @@ window.SL_I18N_EN = {
     "Lingua": "Language",
     "Automatica (lingua del sistema)": "Automatic (system language)",
     "La lingua cambia subito. Automatica usa l'italiano se il sistema è in italiano, altrimenti l'inglese.": "The language changes immediately. Automatic uses Italian if the system is in Italian, otherwise English.",
+    "Profilo del controller:": "Controller profile:",
+    "Carica la mappatura pronta del controller scelto (sostituisce quella attuale)": "Load the ready-made mapping of the chosen controller (replaces the current one)",
+    "Non mostrare più per questo controller": "Don't show again for this controller",
+    "Applica la mappatura": "Apply the mapping",
+    "Non collegato": "Not connected",
+    "Sostituire la mappatura MIDI attuale?": "Replace the current MIDI mapping?",
     "Guida al controller MIDI": "MIDI controller guide",
     "(SHIFT, livelli dei pad, encoder, jog). Collega il controller, premi «Learn» accanto a una funzione e muovi o premi il controllo da assegnare. Funziona con qualsiasi controller MIDI. I tasti con SHIFT si assegnano con la casella SHIFT dopo aver assegnato il tasto SHIFT stesso.": "(SHIFT, pad layers, encoders, jog). Connect the controller, press «Learn» next to a function and move or press the control to map. It works with any MIDI controller. Buttons with SHIFT are mapped with the SHIFT box after mapping the SHIFT button itself.",
     "Collegati:": "Connected:",

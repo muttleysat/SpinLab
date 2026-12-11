@@ -531,7 +531,7 @@ fn deck_cmd(app: State<'_, App>, deck: usize, cmd: String, a: f64, b: f64) {
 }
 
 #[tauri::command]
-fn fx_set(app: State<'_, App>, deck: usize, kind: String, on: bool, wet: f32, param: f32, param2: Option<f32>, div: Option<u32>, feel: Option<u32>) {
+fn fx_set(app: State<'_, App>, deck: usize, kind: String, on: bool, wet: f32, param: f32, param2: Option<f32>, div: Option<u32>, feel: Option<u32>, param3: Option<f32>, wfilt: Option<f32>) {
     if deck >= NUM_DECKS {
         return;
     }
@@ -553,6 +553,12 @@ fn fx_set(app: State<'_, App>, deck: usize, kind: String, on: bool, wet: f32, pa
     f.param = param.clamp(0.0, 1.0);
     if let Some(p) = param2 {
         f.param2 = p.clamp(0.0, 1.0);
+    }
+    if let Some(p) = param3 {
+        f.param3 = p.clamp(0.0, 1.0);
+    }
+    if let Some(p) = wfilt {
+        f.wfilt = p.clamp(0.0, 1.0);
     }
 }
 

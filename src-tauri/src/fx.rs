@@ -212,6 +212,14 @@ pub struct Fx {
     sr: f32,
     /// secondo parametro (echo: feedback, flanger: feedback, ...)
     pub param2: f32,
+    /// terzo parametro, specifico dell'effetto (reverb: pre-delay, flanger: profondita', phaser: estensione); 0,5 = come prima
+    pub param3: f32,
+    /// filtro sul solo segnale effettato (bipolare come il filtro DJ: 0,5 = neutro)
+    pub wfilt: f32,
+    wcf: ColorFilter,
+    wdry: Vec<f32>,
+    pre: [Vec<f32>; 2],
+    pre_i: usize,
     /// TIME: indice in DIVS; FEEL: 0 dritto, 1 terzina (x2/3), 2 puntato (x1,5)
     pub div: usize,
     pub feel: u8,
@@ -255,7 +263,7 @@ impl Fx {
         let (c1, a1) = mk(23);
         Fx {
             kind: FxKind::Filter, on: false, wet: 0.5, param: 0.5, sr,
-            param2: 0.5, cf: ColorFilter::new(), fl_last: [0.0; 2],
+            param2: 0.5, param3: 0.5, wfilt: 0.5, wcf: ColorFilter::new(), wdry: Vec::new(), pre: [vec![0.0; (sr * 0.25) as usize + 1], vec![0.0; (sr * 0.25) as usize + 1]], pre_i: 0, cf: ColorFilter::new(), fl_last: [0.0; 2],
             div: 3, feel: 0, pp_lp: [0.0; 2], pp_hp: [0.0; 2], ph_z: [[0.0; 4]; 2], ph_fb: [0.0; 2], cr_hold: [0.0; 2], cr_cnt: 0.0, gate_g: 1.0,
             sc: [vec![0.0; (sr * 4.0) as usize], vec![0.0; (sr * 4.0) as usize]], sc_w: 0, sc_idx: i64::MIN, sc_mode: 0, sc_start: 0, sc_len: 0,
             rng: 0x1234_5678, nz: [Svf::default(); 2],
@@ -276,6 +284,12 @@ impl Fx {
             return;
         }
         if !self.on { return; }
+        // filtro sul solo segnale effettato: si filtra la differenza tra uscita e ingresso (gli effetti sommano il wet al dry)
+        let wf = self.kind != FxKind::Filter && (self.wfilt - 0.5).abs() > 0.012;
+        if wf {
+            self.wdry.clear();
+            self.wdry.extend_from_slice(buf);
+        }
         match self.kind {
             FxKind::Filter => {}
             FxKind::Echo => self.echo(buf, beat_len),
@@ -287,6 +301,16 @@ impl Fx {
             FxKind::Gater => self.gater(buf, beat_pos, inc),
             FxKind::Scatter => self.scatter(buf, beat_pos, inc),
             FxKind::Noise => self.noise(buf),
+        }
+        if wf {
+            for (o, d) in buf.iter_mut().zip(self.wdry.iter()) {
+                *o -= *d;
+            }
+            let (sr, w) = (self.sr, self.wfilt);
+            self.wcf.process(buf, sr, w, true);
+            for (o, d) in buf.iter_mut().zip(self.wdry.iter()) {
+                *o += *d;
+            }
         }
     }
 
@@ -316,6 +340,10 @@ impl Fx {
         self.sc_idx = i64::MIN;
         self.sc_mode = 0;
         self.gate_g = 1.0;
+        for c in 0..2 {
+            self.pre[c].iter_mut().for_each(|v| *v = 0.0);
+        }
+        self.wcf = ColorFilter::new();
     }
 
     /// TONE delle eco (`param`), bipolare come il filtro: 0,5 neutro, verso 0 passa-basso fino a 250 Hz (ripetizioni piu'
@@ -384,7 +412,8 @@ impl Fx {
         let fb = 0.7 * self.param2;
         for f in buf.chunks_exact_mut(2) {
             let lfo = (0.5 - 0.5 * (2.0 * std::f64::consts::PI * bp / period).cos()) as f32;
-            let fc = 300.0 * 2f32.powf(lfo * depth * 4.5);
+            // RANGE (param3): frequenza di partenza dello sweep, 0,5 = 300 Hz come prima
+            let fc = (100.0 + 400.0 * self.param3) * 2f32.powf(lfo * depth * 4.5);
             let t = (PI * fc / self.sr).tan();
             let a = (t - 1.0) / (t + 1.0);
             for c in 0..2 {
@@ -501,9 +530,20 @@ impl Fx {
 
     fn reverb(&mut self, buf: &mut [f32]) {
         let room = 0.7 + self.param * 0.28;
-        let damp = 0.3;
+        // DAMP: quanto la coda si scurisce (0,5 = 0,3 come prima); PRE-DELAY (param3): ritardo prima della coda, 0..120 ms
+        let damp = (0.6 * self.param2).clamp(0.02, 0.95);
+        let pre_n = self.pre[0].len();
+        let pre_len = (self.param3 * 0.12 * self.sr) as usize;
+        let pre_len = pre_len.min(pre_n - 1);
         for f in buf.chunks_exact_mut(2) {
-            let input = (f[0] + f[1]) * 0.015;
+            let mut input = (f[0] + f[1]) * 0.015;
+            if pre_len > 0 {
+                let rp = (self.pre_i + pre_n - pre_len) % pre_n;
+                let delayed = self.pre[0][rp];
+                self.pre[0][self.pre_i] = input;
+                self.pre_i = (self.pre_i + 1) % pre_n;
+                input = delayed;
+            }
             for c in 0..2 {
                 let mut out = 0.0;
                 for cb in self.combs[c].iter_mut() {
@@ -531,7 +571,8 @@ impl Fx {
         for f in buf.chunks_exact_mut(2) {
             self.lfo += 2.0 * PI * rate / self.sr;
             if self.lfo > 2.0 * PI { self.lfo -= 2.0 * PI; }
-            let d = (0.0015 + 0.0012 * self.lfo.sin()) * self.sr;
+            // profondita' (param3, 0,5 = 1,2 ms come prima)
+            let d = ((0.0015 + 0.0024 * self.param3 * self.lfo.sin()).max(0.0003)) * self.sr;
             for c in 0..2 {
                 self.fl[c][self.flpos] = f[c] + self.fl_last[c] * (0.7 * self.param2);
                 let rp = (self.flpos as f32 + n as f32 - d) % n as f32;
@@ -721,5 +762,55 @@ mod timed_fx_tests {
         f.wet = 1.0; f.param = 0.7;
         let y = run(&mut f, &vec![0f32; 44100]);
         assert!(rms(&y) > 0.01 && rms(&y) < 0.8, "il rumore c'e' ed e' limitato: {}", rms(&y));
+    }
+
+    /// reverb: il pre-delay ritarda l'inizio della coda
+    #[test]
+    fn reverb_predelay_delays_the_tail() {
+        let onset = |p3: f32| {
+            let mut f = fx(FxKind::Reverb);
+            f.wet = 1.0; f.param = 0.5; f.param2 = 0.5; f.param3 = p3;
+            let mut x = vec![0f32; 44100 * 2];
+            x[0] = 1.0; x[1] = 1.0;
+            let y = run(&mut f, &x);
+            y.chunks(2).enumerate().skip(1).find(|(_, v)| v[0].abs() > 1e-4).map(|(i, _)| i as f32 / SR).unwrap_or(9.0)
+        };
+        let (a, b) = (onset(0.0), onset(1.0));
+        assert!(b - a > 0.09, "pre-delay a fondo: coda in ritardo di {} s", b - a);
+    }
+
+    /// reverb: piu' DAMP, meno acuti nella coda
+    #[test]
+    fn reverb_damp_darkens_the_tail() {
+        let hf = |p2: f32| {
+            let mut f = fx(FxKind::Reverb);
+            f.wet = 1.0; f.param = 0.5; f.param2 = p2; f.param3 = 0.0;
+            let mut x = vec![0f32; 44100 * 2];
+            for i in 0..200 { x[i * 2] = if i % 2 == 0 { 0.8 } else { -0.8 }; x[i * 2 + 1] = x[i * 2]; }
+            let y = run(&mut f, &x);
+            // energia della differenza tra campioni vicini (acuti) nella coda
+            y[20000..60000].windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>()
+        };
+        assert!(hf(1.0) < hf(0.0), "damp alto = coda piu' scura");
+    }
+
+    /// filtro sul wet: tagliando gli acuti la parte effettata si scurisce, il dry resta com'era
+    #[test]
+    fn wet_filter_only_touches_the_effect() {
+        let mut x = vec![0f32; 44100];
+        for i in 0..x.len() / 2 { let v = (i as f32 * 0.9).sin() * 0.5; x[i * 2] = v; x[i * 2 + 1] = v; }
+        let mut f = fx(FxKind::Echo);
+        f.wet = 0.0;
+        f.wfilt = 0.0;
+        let y = run(&mut f, &x);
+        assert!(x.iter().zip(y.iter()).all(|(a, b)| (a - b).abs() < 1e-4), "con MIX a zero il filtro sul wet non tocca il dry");
+        let hf = |w: f32| {
+            let mut f = fx(FxKind::Echo);
+            f.wet = 1.0; f.param = 0.5; f.param2 = 0.0; f.div = 0; f.wfilt = w;
+            let y = run(&mut f, &x);
+            // energia della sola parte effettata (uscita meno ingresso)
+            y[8000..].iter().zip(x[8000..].iter()).map(|(o, i)| (o - i).powi(2)).sum::<f32>()
+        };
+        assert!(hf(0.0) < hf(0.5) * 0.2, "wet filtrato passa-basso: un tono acuto effettato quasi sparisce ({} contro {})", hf(0.0), hf(0.5));
     }
 }

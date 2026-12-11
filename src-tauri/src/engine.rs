@@ -1054,6 +1054,8 @@ impl Deck {
         fx.wet = self.fx.wet;
         fx.param = self.fx.param;
         fx.param2 = self.fx.param2;
+        fx.param3 = self.fx.param3;
+        fx.wfilt = self.fx.wfilt;
         fx.div = self.fx.div;
         fx.feel = self.fx.feel;
         self.fx = fx;

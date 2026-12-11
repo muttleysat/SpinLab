@@ -117,7 +117,7 @@ body.cockpit .uibtn { min-height: 30px; }
 .fader.h .ftrack { height: 8px; margin-top: -4px; left: 6px; right: 6px; }
 
 /* ---------------------------------------------------------------- palco: deck + mixer */
-#stage { display: grid; grid-template-columns: minmax(0, 1fr) 346px minmax(0, 1fr); gap: 6px; padding: 6px 6px 0; min-height: 0; }
+#stage { display: grid; grid-template-columns: minmax(0, 1fr) 316px minmax(0, 1fr); gap: 6px; padding: 6px 6px 0; min-height: 0; }
 .side { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
 .deck { --c: var(--d1); flex: 1; min-height: 0; display: grid; grid-template-rows: 54px minmax(40px, 18%) 20px minmax(0, 1fr); gap: 6px; position: relative;
   background: linear-gradient(180deg, #0f0f14, #0a0a0e); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; min-width: 0; }
@@ -1657,3 +1657,147 @@ body.skin-neon .fader .fcap::before, body.skin-neon .fader .fcap::after { displa
 .livestat.ok { color: #7dffb5; border-color: #1f6b46; } .livestat.wait { color: #ffd86b; border-color: #6b5a1f; } .livestat.bad { color: #ff8b97; border-color: #7a2630; }
 .liveerr { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: #2a0f14; border: 1px solid #7a2630; color: #ff9aa4; font-size: 12px; word-break: break-word; }
 #liveImgRow .row { display: flex; gap: 6px; } #liveImgRow .row input { flex: 1; }
+
+/* layout senza jogwheel: pad, loop, trasporto e tasti rotondi nello spazio del piatto; ZOLTHAR senza sfondo al posto dei pad */
+body.nojog:not(.cockpit) .lcol { display: none; }
+body.nojog:not(.cockpit) .deck .dmain { grid-template-columns: minmax(0, 1fr) 78px; }
+body.nojog:not(.cockpit) .deck.rev .dmain { grid-template-columns: 78px minmax(0, 1fr); }
+body.nojog:not(.cockpit) .deck.rev .rcol { order: 1; } body.nojog:not(.cockpit) .deck.rev .platter { order: 2; }
+body.nojog .platter canvas.plat { display: none; }
+body.nojog .platter { display: flex; flex-direction: column; justify-content: center; }
+body.nojog .pdock { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 520px; margin: 0 auto; }
+body.nojog .pdock .card { padding: 8px 10px; }
+body.nojog .pdock .hcgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+body.nojog .pdock .hcgrid button { height: 46px; font-size: 16px; }
+body.nojog .pdock .loopc .lr { grid-template-columns: 40px 1fr 40px; } body.nojog .pdock .loopc .lr button, body.nojog .pdock .loopc .lsz { height: 32px; }
+body.nojog .pdock .loopc .io button { height: 30px; }
+body.nojog .pdock-btns { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+body.nojog .pdock-btns .pbtn { position: static; width: 40px; height: 40px; }
+body.nojog .pdock-btns .pbtn.bl { width: 40px; height: 40px; }
+body.nojog .pdock-btns .pbtn.qb { width: auto; height: 30px; padding: 0 12px; }
+body.nojog .pdock-btns .transport { margin: 0 0 0 8px; }
+body.nojog .secpanel { position: static; inset: auto; padding: 4px 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; align-content: start; }
+body.nojog .secpanel .secfoot { color: var(--dim); }
+body.nojog .secpanel .secfoot button { background: color-mix(in srgb, var(--card) 70%, transparent); }
+/* compattazione: tutto deve stare nell'altezza del deck */
+body.nojog .pdock { gap: 7px; }
+body.nojog .pdock .card { padding: 6px 8px; }
+body.nojog .pdock .hcgrid { gap: 6px; }
+body.nojog .pdock .hcgrid button { height: 36px; font-size: 15px; }
+body.nojog .pdock .loopc { display: flex; align-items: center; gap: 10px; }
+body.nojog .pdock .loopc .ch { margin: 0; flex: none; }
+body.nojog .pdock .loopc .lr { flex: 1; min-width: 0; grid-template-columns: 30px 1fr 30px; }
+body.nojog .pdock .loopc .io { flex: none; width: 124px; margin-top: 0; }
+body.nojog .pdock .loopc .lr button, body.nojog .pdock .loopc .lsz, body.nojog .pdock .loopc .io button { height: 28px; }
+body.nojog .pdock-btns .pbtn.qb { display: none; }
+body.nojog .pdock-btns .pbtn { width: 36px; height: 36px; }
+body.nojog .pdock-btns .pbtn.bl { width: 36px; height: 36px; }
+body.nojog .pdock-btns .transport .rbtn { height: 42px; }
+body.nojog .secpanel { gap: 8px 8px; padding: 2px 0 0; }
+body.nojog .pdock .prow { margin-top: 4px; }
+
+/* pulsanti rettangolari delle schede al posto del menu a tendina; pad e loop piu' piccoli */
+body.nojog .pdock .card .ch { display: block; margin-bottom: 6px; }
+body.nojog .pdock .card .ch .modebtn { display: none; }
+.padtabs { display: flex; gap: 5px; }
+.padtabs button { flex: 1 1 0; min-width: 0; height: 26px; padding: 0 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--dim); background: color-mix(in srgb, var(--card) 70%, #000); border: 1px solid var(--line2, #2b3142); border-radius: 4px; }
+.padtabs button:hover { color: #e6e9ef; }
+.padtabs button.on { color: #fff; border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 45%, transparent); }
+body.nojog .pdock .hcgrid { gap: 5px; }
+body.nojog .pdock .hcgrid button { height: 28px; font-size: 13px; }
+body.nojog .pdock .loopc .lr button, body.nojog .pdock .loopc .lsz, body.nojog .pdock .loopc .io button { height: 24px; font-size: 12px; }
+body.nojog .pdock .loopc .lsz { font-size: 15px; }
+body.nojog .pdock .loopc .lr { grid-template-columns: 26px 1fr 26px; }
+body.nojog .pdock .loopc .io { width: 108px; }
+body:not(.nojog) .padtabs { display: none; }
+
+/* CUE sopra PLAY in una colonna, accanto a SYNC e KEY (all'altezza dei due tasti) */
+body.nojog:not(.cockpit) .deck .dmain { grid-template-columns: minmax(0, 1fr) auto 78px; }
+body.nojog:not(.cockpit) .deck.rev .dmain { grid-template-columns: 78px auto minmax(0, 1fr); }
+body.nojog:not(.cockpit) .deck .platter { order: 1; } body.nojog:not(.cockpit) .deck .dmain > .transport { order: 2; } body.nojog:not(.cockpit) .deck .rcol { order: 3; }
+body.nojog:not(.cockpit) .deck.rev .rcol { order: 1; } body.nojog:not(.cockpit) .deck.rev .platter { order: 3; }
+body.nojog .dmain > .transport { flex-direction: column; align-self: end; margin: 0; gap: 8px; width: 78px; }
+body.nojog .dmain > .transport .rbtn { width: 100%; height: 56px; }
+body.nojog .dmain > .transport .rbtn { border-radius: 12px; }
+
+/* pulsanti rotondi in colonna accanto a CUE/PLAY; la forma d'onda si prende lo spazio avanzato; EQ piu' piccoli */
+body.nojog:not(.cockpit) .deck { grid-template-rows: 54px minmax(60px, 1fr) 20px auto; }
+body.nojog .platter { justify-content: space-between; }
+body.nojog .pdock { flex: 1; justify-content: space-between; max-width: 560px; }
+body.nojog:not(.cockpit) .deck .dmain > .tgroup { order: 2; display: flex; align-items: flex-end; gap: 8px; align-self: end; }
+body.nojog .tgroup .tbtns { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: flex-end; }
+body.nojog .tgroup .tbtns .pbtn { position: static; width: 36px; height: 36px; }
+body.nojog .tgroup .tbtns .pbtn.qb { display: none; }
+body.nojog .tgroup .transport { flex-direction: column; margin: 0; gap: 8px; width: 78px; }
+body.nojog .tgroup .transport .rbtn { width: 100%; height: 56px; border-radius: 12px; }
+body.nojog:not(.cockpit) .deck.rev .dmain > .tgroup { flex-direction: row-reverse; }
+.strip .kcol .knobwrap { zoom: .82; }
+.padtabs button { flex: 1 1 auto; font-size: 10px; letter-spacing: .3px; padding: 0 3px; }
+/* striscia degli stem dentro il deck (senza jogwheel): stessi colori del pannello STEMS, classi proprie */
+.stmini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.smcol { --sc: #9aa3b8; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.smcol .sml { display: flex; align-items: center; gap: 5px; cursor: pointer; max-width: 100%; color: var(--sc); }
+.smcol .smi { display: grid; place-items: center; width: 16px; height: 16px; } .smcol .smi svg { width: 15px; height: 15px; }
+.smcol .smn { font-size: 9.5px; font-weight: 600; letter-spacing: .6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smcol .knob { zoom: .78; flex: none; background: conic-gradient(from 225deg, var(--sc) calc(var(--p) * 270deg), #2a2f3c 0 270deg, transparent 0); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--sc) 40%, transparent)); }
+.smcol.off .knob { filter: saturate(.25) brightness(.7); } .smcol.off .sml { color: #6b7590; }
+.smcol .smms { display: flex; gap: 4px; }
+.smcol .smms button { min-width: 26px; height: 20px; padding: 0 7px; font-size: 10px; font-weight: 700; border-radius: 4px; border-color: color-mix(in srgb, var(--sc) 50%, #2a2f3c); color: color-mix(in srgb, var(--sc) 80%, #fff); }
+.smcol .smms button.s.on { background: var(--sc); border-color: var(--sc); color: #14101c; box-shadow: 0 0 8px color-mix(in srgb, var(--sc) 50%, transparent); }
+.smcol .smms button.m.on { background: repeating-linear-gradient(45deg, rgba(0,0,0,.45) 0 4px, transparent 4px 8px), color-mix(in srgb, var(--sc) 28%, #15121c); border-color: var(--sc); color: var(--sc); }
+
+/* senza jogwheel: il pannello in basso a destra non ha piu' STEMS (stanno in ogni deck) */
+body.nojog #pn-stems > .stemrow, body.nojog #pn-stems > .presets { display: none !important; }
+
+/* Zolthar: il riquadro si allarga fino al fader del pitch (sopra CUE/PLAY) e i riquadri stanno in una riga sola:
+   cosi' e' piu' basso dei pad e il deck non cresce (la forma d'onda non si restringe) */
+body.nojog:not(.cockpit) .deck.sec-on .pdock > .card:first-child { width: calc(100% + 128px); max-width: none; align-self: flex-start; margin-right: 0; position: relative; z-index: 2; }
+body.nojog:not(.cockpit) .deck.rev.sec-on .pdock > .card:first-child { width: calc(100% + 128px); max-width: none; align-self: flex-end; margin-right: 0; margin-left: 0; }
+body.nojog .deck.sec-on .secpanel { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px 6px; }
+body.nojog .deck.sec-on .sectile .stn { font-size: 10.5px; }
+body.nojog .deck.sec-on .pdock .prow { display: none; }
+/* Zolthar piu' compatto: non deve essere piu' alto dei pad, altrimenti la forma d'onda si restringe */
+body.nojog .deck.sec-on .pdock > .card:first-child { padding: 5px 8px 6px; }
+body.nojog .deck.sec-on .secpanel { gap: 2px 6px; padding: 0; }
+body.nojog .deck.sec-on .secfoot { margin-top: 0; }
+body.nojog .deck.sec-on .sectile { gap: 2px; }
+body.nojog .deck.sec-on .pdock > .card:first-child .ch { margin-bottom: 4px; }
+/* altezza costante del riquadro dei pad in ogni scheda: cambiando scheda la forma d'onda non cambia misura */
+body.nojog .pdock > .card:first-child { min-height: 131px; }
+/* altezza fissa dell'area dei comandi: qualunque scheda sia aperta, la forma d'onda resta della stessa misura */
+body.nojog:not(.cockpit) .deck .dmain { min-height: 275px; }
+
+/* scheda FX (senza jogwheel): effetto, tempo e manopole distribuiti su tutta la scheda */
+body.nojog #pn-stems { padding: 6px 10px 10px; }
+body.nojog #pn-stems > .fxbox { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 12px; }
+body.nojog #pn-stems .fxhead { margin: 0; gap: 12px; }
+body.nojog #pn-stems .fxhead select { font-size: 14px; padding: 9px 12px; }
+body.nojog #pn-stems .fxhead .pwr { zoom: 1.35; }
+body.nojog #pn-stems .fxtime { margin: 0; font-size: 11px; gap: 10px; }
+body.nojog #pn-stems .fxtime select { font-size: 13px; padding: 7px 8px; }
+body.nojog #pn-stems .fxknobs { flex: 1; align-items: center; justify-content: space-around; }
+body.nojog #pn-stems .fxknobs .knobwrap { zoom: .86; gap: 5px; }
+body.nojog #pn-stems .fxknobs .knobwrap span { font-size: 9.5px; }
+
+/* pad del sampler quadrati */
+body #pads { grid-template-rows: none; grid-auto-rows: auto; flex: none; align-content: start; }
+body #pads .pad { aspect-ratio: 1 / 1; min-height: 0; }
+body #pads .pad { align-self: start; justify-self: stretch; height: auto; }
+
+.fxknobs2 { margin-top: 8px; }
+.fxknobs2 .knobwrap { min-width: 33%; align-items: center; }
+body.nojog #pn-stems .fxknobs2 { display: none; }
+body.nojog #pn-stems .fxknobs { gap: 2px; }
+
+/* finestra «controller collegato» */
+#ctlCard { position: fixed; right: 18px; top: 74px; left: auto; bottom: auto; margin: 0; width: 330px; z-index: 60; padding: 14px 18px; }
+#ctlCard .ctlimg { background: #0b0b10; border: 1px solid var(--line2); border-radius: 10px; padding: 8px; margin-bottom: 10px; display: flex; justify-content: center; }
+#ctlCard .ctlimg svg, #ctlCard .ctlimg img { max-width: 100%; max-height: 120px; height: auto; display: block; }
+#ctlCard .ctlname { text-align: center; font-size: 17px; letter-spacing: 1.5px; margin: 0 0 8px; }
+#ctlCard .ctlst { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: var(--dim); }
+#ctlCard .ctlst i { width: 9px; height: 9px; border-radius: 50%; background: #5b596e; }
+#ctlCard .ctlst.on { color: var(--grn); } #ctlCard .ctlst.on i { background: var(--grn); box-shadow: 0 0 8px var(--grn); }
+#ctlCard .ctlinfo { text-align: center; }
+#ctlCard .ctlhide { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
+#ctlCur { color: var(--dim); font-size: 11px; }

@@ -264,7 +264,7 @@ const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); return `${String(Math
 /* =================================================================== DECKS */
 const decks = [0, 1].map(() => ({
   wave: null, beats: [], labels: [], downbeat: 0, dur: 0, snap: null, t: 0, over: null, zoom: 7, scrub: null, art: null, armT: 0, armR: 0.9,
-  fx: { kind: "echo", on: false, wet: 0.5, param: 0.5, param2: 0.5, div: 3, feel: 0 }, hcPage: 0, pk: [0, 0], pkT: [0, 0], mode: "hc0", jumpSize: 4, rollBase: 0.125, brakeT: 1.5, meta: null, stTouch: 0, stGains: [1, 1, 1, 1], stMem: [1, 1, 1, 1], stText: "",
+  fx: { kind: "echo", on: false, wet: 0.5, param: 0.5, param2: 0.5, param3: 0.5, wfilt: 0.5, div: 3, feel: 0 }, hcPage: 0, pk: [0, 0], pkT: [0, 0], mode: "hc0", jumpSize: 4, rollBase: 0.125, brakeT: 1.5, meta: null, stTouch: 0, stGains: [1, 1, 1, 1], stMem: [1, 1, 1, 1], stText: "",
 }));
 let audioLatency = 0; // secondi di buffer del dispositivo: la grafica si ritarda di tanto per coincidere con il suono
 /* correzione manuale della latenza (ms), per i dispositivi dove quella stimata dal buffer e' troppo bassa (Android) */
@@ -352,7 +352,7 @@ function initDecks() {
 /* i 4 pad di ogni deck: etichette e parametro della modalita' scelta */
 function renderPads(i) {
   const d = decks[i], D = DK[i], f = d.frac || ((x) => String(x));
-  const names = { hc0: "HOT CUE 1–8", hc1: "HOT CUE 1–8", jump: "BEAT JUMP", roll: "LOOP ROLL", brake: "FRENO / REV", sec: "SEZIONI" };
+  const names = { hc0: "HOT CUE 1–8", hc1: "HOT CUE 1–8", jump: "BEAT JUMP", roll: "LOOP ROLL", brake: "FRENO / REV", sec: "ZOLTHAR" };
   const sec = d.mode === "sec", pages = Math.max(1, Math.ceil((d.phrases?.length || 0) / 8));
   if (sec) d.secPage = Math.min(Math.max(0, d.secPage || 0), pages - 1);
   const secs = [];
@@ -370,6 +370,7 @@ function renderPads(i) {
   D.qbtn.textContent = hc ? "QUANT" : "Q";
   D.pdn.hidden = D.pup.hidden = hc || sec; D.pval.hidden = hc || sec; D.slipbtn.hidden = hc || d.mode === "jump" || sec;
   D.pval.textContent = sec ? `${(d.secPage || 0) + 1}/${pages}` : d.mode === "jump" ? `±${f(d.jumpSize)}` : d.mode === "roll" ? `${f(d.rollBase)}` : d.mode === "brake" ? `${d.brakeT.toFixed(1)}s` : "";
+  window.padTabsSync?.(i);
   D.pval.title = sec ? "Pagina delle sezioni (8 per pagina)" : d.mode === "jump" ? "Lunghezza del salto in battiti (i pad fanno ±1× e ±2×)" : d.mode === "roll" ? "Lunghezza del primo pad (gli altri sono 2×, 4×, 8×)" : "Durata di freno e spinback";
 }
 function closeRolls(i) { dc(i, "roll_off"); dc(i, "motion_off"); }
@@ -422,18 +423,19 @@ function bindDeck(i) {
       } else if (!f.on && d.fxMot) { dc(i, "motion_off"); d.fxMot = null; }
     }
     // gli effetti sul brano non passano dal motore FX: li si lascia spenti
-    inv("fx_set", { deck: i, kind: mot ? "echo" : f.kind, on: mot ? false : f.on, wet: f.wet, param: f.param, param2: f.param2, div: f.div, feel: f.feel });
+    inv("fx_set", { deck: i, kind: mot ? "echo" : f.kind, on: mot ? false : f.on, wet: f.wet, param: f.param, param2: f.param2, param3: f.param3, wfilt: f.wfilt, div: f.div, feel: f.feel });
     syncFxUi(i);
     if (d.fxFlash && mot) setTimeout(() => { d.fxFlash = 0; syncFxUi(i); }, 400);
   };
   d.sendFx = sendFx;
-  D.fxkind.onchange = () => { d.fx.kind = D.fxkind.value; sendFx(); };
+  D.fxkind.onchange = () => { d.fx.kind = D.fxkind.value; d.fx.param3 = d.fx.kind === "reverb" ? 0 : 0.5; sendFx(); };
   bindFxBtn(D.fxon, () => d);
   // i 4 pad cambiano funzione con il menu del riquadro: hot cue, beatjump, loop roll, freno / reverse
+  D.setMode = (m) => { d.mode = m; closeRolls(i); if (m !== "sec") phEdit(i, false); renderPads(i); };
   D.modebtn.onclick = (e) => {
     e.stopPropagation();
-    const set = (m) => () => { d.mode = m; closeRolls(i); if (m !== "sec") phEdit(i, false); renderPads(i); };
-    menu(e, [["Hot cue 1–8", set("hc0")], ["Sezioni del brano", set("sec")], "-", ["Beat jump", set("jump")], ["Loop roll", set("roll")], ["Freno · spinback · reverse", set("brake")]]);
+    const set = (m) => () => D.setMode(m);
+    menu(e, [["Hot cue 1–8", set("hc0")], ["Zolthar", set("sec")], "-", ["Beat jump", set("jump")], ["Loop roll", set("roll")], ["Freno · spinback · reverse", set("brake")]]);
   };
   const JUMPS = [0.25, 0.5, 1, 2, 4, 8, 16, 32], ROLLS = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1], BRAKES = [0.3, 0.5, 1, 1.5, 2, 3, 4];
   const step = (arr, cur, dir) => arr[Math.min(arr.length - 1, Math.max(0, arr.findIndex((x) => Math.abs(x - cur) < 1e-9) + dir))];
@@ -1972,9 +1974,9 @@ $$(".ptabs button").forEach((b) => (b.onclick = () => setPanel(b.dataset.pn)));
 /* FX: i comandi del pannello agiscono sul deck selezionato e restano allineati alla striscia del mixer */
 // nome dei tre comandi e se TIME/FEEL contano, per ogni effetto
 const FXMAP = {
-  echo: ["TONE", "FEEDBACK", "MIX", true], pingpong: ["TONE", "FEEDBACK", "MIX", true], reverb: ["SIZE", "", "MIX", false], flanger: ["RATE", "FEEDBACK", "MIX", false],
+  echo: ["TONE", "FEEDBACK", "MIX", true], pingpong: ["TONE", "FEEDBACK", "MIX", true], reverb: ["SIZE", "DAMP", "MIX", false, "PRE-DELAY"], flanger: ["RATE", "FEEDBACK", "MIX", false, "DEPTH"],
   bjump: ["SIZE", "DIR ◀ ▶", "", false], brake: ["TIME", "", "", false], spin: ["TIME", "", "", false], rev: ["", "", "", false],
-  phaser: ["DEPTH", "FEEDBACK", "MIX", true], crush: ["BITS", "RATE", "MIX", false], gater: ["DEPTH", "LENGTH", "MIX", true], scatter: ["AMOUNT", "PATTERN", "MIX", true], noise: ["CUTOFF", "RESO", "LEVEL", false],
+  phaser: ["DEPTH", "FEEDBACK", "MIX", true, "RANGE"], crush: ["BITS", "RATE", "MIX", false], gater: ["DEPTH", "LENGTH", "MIX", true], scatter: ["AMOUNT", "PATTERN", "MIX", true], noise: ["CUTOFF", "RESO", "LEVEL", false],
 };
 // effetti sul brano (agiscono sul disco, non sul segnale): beat jump, freno, spinback, reverse
 const MOTFX = new Set(["bjump", "brake", "spin", "rev"]), JUMPSZ = [1, 2, 4, 8, 16, 32];
@@ -1998,7 +2000,9 @@ function syncFxUi(i) {
   if (i === target) {
     const m = FXMAP[f.kind] || FXMAP.echo;
     $("#fxKind").value = f.kind; $("#fxOn").classList.toggle("on", lit);
-    $("#fxDepth")._set(f.param); $("#fxFb")._set(f.param2); $("#fxMix")._set(f.wet);
+    $("#fxDepth")._set(f.param); $("#fxFb")._set(f.param2); $("#fxMix")._set(f.wet); $("#fxP3")._set(f.param3); $("#fxWf")._set(f.wfilt);
+    $("#fxL4").textContent = m[4] || "—"; $("#fxP3").parentElement.classList.toggle("dim", !m[4]);
+    $("#fxWf").parentElement.classList.toggle("dim", MOTFX.has(f.kind));
     $("#fxL1").textContent = m[0]; $("#fxL2").textContent = m[1] || "—"; $("#fxL3").textContent = m[2];
     $("#fxFb").parentElement.classList.toggle("dim", !m[1]);
     $("#fxDepth").parentElement.classList.toggle("dim", !m[0]);
@@ -2009,11 +2013,15 @@ function syncFxUi(i) {
 }
 $("#fxDiv").onchange = (e) => { decks[target].fx.div = +e.target.value; decks[target].sendFx(); };
 $("#fxFeel").onchange = (e) => { decks[target].fx.feel = +e.target.value; decks[target].sendFx(); };
-$("#fxKind").onchange = (e) => { const f = decks[target].fx; f.kind = e.target.value; decks[target].sendFx(); };
+// il pre-delay del reverb parte da zero, gli altri terzi parametri da meta' (suono di prima)
+const FX3DEF = { reverb: 0 };
+$("#fxKind").onchange = (e) => { const f = decks[target].fx; f.kind = e.target.value; f.param3 = FX3DEF[f.kind] ?? 0.5; decks[target].sendFx(); };
 bindFxBtn($("#fxOn"), () => decks[target]);
 makeKnob($("#fxDepth"), { value: 0.5, def: 0.5, onChange: (v) => { decks[target].fx.param = v; decks[target].sendFx(); } });
 makeKnob($("#fxFb"), { value: 0.5, def: 0.5, onChange: (v) => { decks[target].fx.param2 = v; decks[target].sendFx(); } });
 makeKnob($("#fxMix"), { value: 0.5, def: 0.5, onChange: (v) => { decks[target].fx.wet = v; decks[target].sendFx(); } });
+makeKnob($("#fxP3"), { value: 0.5, def: 0.5, onChange: (v) => { decks[target].fx.param3 = v; decks[target].sendFx(); } });
+makeKnob($("#fxWf"), { value: 0.5, def: 0.5, onChange: (v) => { decks[target].fx.wfilt = v; decks[target].sendFx(); } });
 
 /* ---- stem: un fader per stem (con muto e solo) sul deck selezionato. La separazione parte in anticipo; il cambio e' immediato */
 /* colori degli stem: una palette (a scelta in Impostazioni → Interfaccia) per [indice dello stem nel motore: 3 voce, 0 batteria, 1 basso, 2 altro].
