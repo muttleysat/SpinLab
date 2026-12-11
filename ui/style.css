@@ -1801,3 +1801,29 @@ body.nojog #pn-stems .fxknobs { gap: 2px; }
 #ctlCard .ctlinfo { text-align: center; }
 #ctlCard .ctlhide { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
 #ctlCur { color: var(--dim); font-size: 11px; }
+
+/* skin Retro: le colonne stem sono parte del pannello in alluminio, non riquadri neri */
+body.skin-retro .smcol { background: none; border-color: transparent; box-shadow: none; }
+body.skin-retro.nojog :is(.deck, #mixer) .pdock > .card { background: none; border-color: transparent; box-shadow: none; }
+body.skin-retro .smcol .sml { color: var(--rt-ink); background: var(--rt-cream); border: 1px solid #8f897c; border-radius: 6px; padding: 2px 9px; box-shadow: 0 2px 0 #7d776b, inset 0 1px 0 #fff; }
+body.skin-retro .smcol .knob { background: conic-gradient(from 225deg, var(--sc) calc(var(--p) * 270deg), #57544d 0 270deg, transparent 0); filter: none; }
+body.skin-retro .smcol.off .sml { color: var(--rt-ink2); opacity: .65; }
+body.skin-retro .smcol .smms button { border-color: #8f897c; color: var(--rt-ink); }
+body.skin-retro .smcol .smms button.s.on { background: var(--sc); border-color: #2a2a2a; color: #fff; box-shadow: none; }
+body.skin-retro .smcol .smms button.m.on { background: repeating-linear-gradient(45deg, rgba(0,0,0,.25) 0 4px, transparent 4px 8px), #a8a59b; border-color: #2a2a2a; color: var(--rt-ink); }
+
+/* Zolthar senza jogwheel: i riquadri vuoti (deck senza brano) si devono vedere con qualsiasi skin */
+body.nojog .sectile.empty { opacity: .6; }
+body.nojog .sectile.empty .stb { border-color: #8a88a0; border-width: 1.5px; }
+/* skin Retro: niente fondo scuro dietro ai pad, quindi nomi e comandi in inchiostro scuro e il bordo dei vuoti piu' marcato */
+body.skin-retro.nojog .sectile .stn { color: var(--rt-ink); font-weight: 500; }
+body.skin-retro.nojog .sectile .stb { background: color-mix(in srgb, var(--hc) 22%, #f1ece0); }
+body.skin-retro.nojog .sectile:hover .stb { background: color-mix(in srgb, var(--hc) 38%, #f1ece0); }
+body.skin-retro.nojog .sectile.act .stb { background: var(--hc); color: #fff; box-shadow: 0 0 0 1px #1f1f1f, 0 0 8px color-mix(in srgb, var(--hc) 60%, transparent); }
+body.skin-retro.nojog .sectile.empty { opacity: 1; }
+body.skin-retro.nojog .sectile.empty .stb { border-color: #6b6962; background: rgba(255,255,255,.35); }
+body.skin-retro.nojog .secpanel .secfoot { color: var(--rt-ink); }
+body.nojog .deck.sec-on .secpanel .secfoot { margin-top: 12px; }
+/* skin Retro, Zolthar: il nome della sezione in un piccolo box crema (come i tasti), cosi' si legge sull'alluminio */
+body.skin-retro.nojog .sectile .stn { width: fit-content; max-width: 100%; padding: 1px 7px; font-size: 11px; font-weight: 600; letter-spacing: .3px; color: var(--rt-ink); background: var(--rt-cream); border: 1px solid #8f897c; border-radius: 4px; box-shadow: 0 1px 0 #7d776b, inset 0 1px 0 #fff; }
+body.skin-retro.nojog .sectile.empty .stn { visibility: hidden; }
