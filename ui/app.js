@@ -1966,7 +1966,7 @@ function setTarget(i) {
 function setPanel(name) {
   $$(".ptabs button").forEach((b) => b.classList.toggle("on", b.dataset.pn === name));
   $$(".pn").forEach((p) => p.classList.toggle("on", p.id === "pn-" + name));
-  $("#rpanel").classList.toggle("full", name === "drums" || name === "automix"); // i pad della batteria e la coda dell'automix usano tutto lo spazio: via FX e selettore deck
+  $("#rpanel").classList.toggle("full", name === "drums" || name === "automix" || name === "history"); // i pad della batteria e la coda dell'automix usano tutto lo spazio: via FX e selettore deck
   requestAnimationFrame(resizeCanvases);
 }
 $$(".ptabs button").forEach((b) => (b.onclick = () => setPanel(b.dataset.pn)));
@@ -2145,7 +2145,7 @@ function renderRows() {
     <td class="cv"><span class="cover" data-art="${esc(t.path)}"></span></td>
     <td data-noi18n title="${esc(t.title)}">${esc(t.title)}</td><td data-noi18n>${esc(t.artist)}</td>
     <td class="${t.analyzed && !anaPct.has(t.path) ? "" : "na"}" title="${t.analyzed ? "Analizzato" : "Non ancora analizzato: viene analizzato quando lo metti in una playlist"}">${anaPct.has(t.path) ? anaPct.get(t.path) + "%" : t.bpm ? Math.round(t.bpm) : ""}</td>
-    <td class="kc">${esc(t.key)}</td><td>${esc(t.genre)}</td>
+    <td class="kc"${t.key ? ` style="color:${camelotColor(t.key)}"` : ""}>${esc(t.key)}</td><td>${esc(t.genre)}</td>
     <td>${fmt(t.duration)}</td>
     <td class="ld">${[0, 1].map((d) => `<button data-d="${d}">${d + 1}</button>`).join("")}</td>
     <td class="rt">${stars(t.rating)}</td></tr>`).join("");
@@ -2153,6 +2153,40 @@ function renderRows() {
   $$(".cover[data-art]", tb).forEach((el) => coverObs.observe(el));
   perf.lib = performance.now() - tR0; perf.libRows = lib.rows.length;
 }
+// copertine scaricate dal web: si rinfrescano righe, deck e scheda info del brano
+T.event.listen("cover-done", (e) => {
+  const path = e.payload;
+  for (const k of [...artCache.keys()]) if (k.endsWith("|" + path)) artCache.delete(k);
+  $$(".cover[data-art]").forEach((el) => { if (el.dataset.art === path) { el.style.backgroundImage = ""; getArt(path, 64).then((u) => { if (u) el.style.backgroundImage = `url(${u})`; }); } });
+  decks.forEach((d, i) => { if (d.artPath === path) setDeckArt(i, path); });
+  if ($("#libInfo")?.dataset.path === path) showTrackInfo();
+});
+/* scelta a mano della copertina: candidate di iTunes e Deezer per il brano, un clic per usarne una */
+async function coverPicker(id) {
+  const t = trackById(id); if (!t) return;
+  const dlg = document.createElement("dialog"); dlg.id = "covDlg";
+  dlg.innerHTML = `<h2>COPERTINA</h2><div class="cvsub" data-noi18n>${esc(t.artist || "")} — ${esc(t.title || "")}</div><div class="cvgrid"><div class="cvmsg">Cerco le copertine…</div></div><div class="cvfoot"><button data-k="x">Chiudi</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.querySelector('[data-k="x"]').onclick = () => { dlg.close(); dlg.remove(); };
+  dlg.addEventListener("cancel", () => dlg.remove());
+  dlg.showModal();
+  const grid = dlg.querySelector(".cvgrid");
+  let list = [];
+  try { list = await inv("cover_candidates", { id }); } catch (e) { list = []; }
+  if (!dlg.isConnected) return;
+  if (!list.length) { grid.innerHTML = `<div class="cvmsg">Nessuna copertina trovata online per questo brano.</div>`; return; }
+  grid.innerHTML = list.map((c, k) => `<button class="cvitem" data-k="${k}" title="${esc(c.label)}"><img src="${c.thumb}" alt=""><span data-noi18n>${esc(c.label)}</span></button>`).join("");
+  grid.onclick = async (e) => {
+    const b = e.target.closest(".cvitem"); if (!b) return;
+    grid.classList.add("busy");
+    try { await inv("cover_set", { id, url: list[+b.dataset.k].full }); dlg.close(); dlg.remove(); toast2("Copertina aggiornata"); }
+    catch (er) { grid.classList.remove("busy"); toast(String(er)); }
+  };
+}
+T.event.listen("cover-progress", (e) => {
+  const [done, total, found] = e.payload;
+  if (done >= total) toast2(`Copertine: ${found} trovate su ${total} brani`);
+});
 // copertine delle righe: si caricano solo quando la riga e' visibile
 const coverObs = new IntersectionObserver((ents) => ents.forEach((en) => {
   if (!en.isIntersecting) return;
@@ -2356,11 +2390,21 @@ $("#tracks tbody").addEventListener("contextmenu", async (e) => {
   // riquadro TAG & INFO a destra della libreria: titolo, artista, album, genere, tag, valutazione e commento del brano
   items.push(["Modifica tag e informazioni…", () => { showInspector(); $("#inspector").hidden = false; $("#insp [name=title]")?.focus(); }]);
   items.push(["Analizza (bpm, chiave, beatgrid)", () => inv("analyze_tracks", { ids })]);
+  // una sola copertina: la cerca anche se il brano ne ha gia' una; piu' brani: solo quelli che ne sono privi
+  items.push([ids.length > 1 ? "Cerca le copertine online (solo i brani senza)" : "Cerca la copertina online", () => {
+    inv("cover_fetch", { ids, onlyMissing: ids.length > 1 }).then(() => toast2(ids.length > 1 ? "Ricerca delle copertine avviata…" : "Cerco la copertina…")).catch((er) => toast(String(er)));
+  }]);
+  if (ids.length === 1) items.push(["Scegli tra altre copertine…", () => coverPicker(ids[0])]);
+  items.push(["Rimuovi la copertina scaricata", async () => {
+    const n = await inv("cover_remove", { ids });
+    toast2(n ? `Copertine scaricate rimosse: ${n}` : "Nessuna copertina scaricata da rimuovere");
+  }]);
   items.push(["Crea stem (salvati nella cartella «stems»)", () => inv("stems_queue", { ids, front: false })]);
   // l'eliminazione compare solo se almeno un brano selezionato ha gli stem pronti
   const have = await inv("stems_have", { paths: ids.map((k) => trackById(k)?.path).filter(Boolean) }).catch(() => []);
   if (have.some(Boolean)) items.push(["Elimina gli stem preparati", () => inv("stems_delete", { ids })]);
-  if (lib.playlist !== null) items.push(["Rimuovi dalla playlist", () => removeFromPlaylist(ids)]);
+  // dentro una playlist la rimozione sta in cima, sempre raggiungibile anche con molte playlist nel menu
+  if (lib.playlist !== null) items.unshift(["Rimuovi dalla playlist", () => removeFromPlaylist(ids)], "-");
   menu(e, items);
 });
 
@@ -2372,6 +2416,18 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Delete" || e.target.matches("input,textarea,select")) return;
   removeFromPlaylist([...lib.sel]);
 });
+
+// Ctrl+A (Cmd+A su Mac) seleziona tutti i brani visibili nella libreria
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "a" || e.target.matches("input,textarea,select,[contenteditable]") || document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  const hidden = new Set($$("#tracks tbody tr.hm-hide").map((r) => +r.dataset.id));
+  lib.sel = new Set(lib.rows.map((t) => t.id).filter((id) => !hidden.has(id)));
+  if (lib.last == null || !lib.sel.has(lib.last)) lib.last = [...lib.sel][0] ?? null;
+  $$("#tracks tbody tr").forEach((r) => r.classList.toggle("sel", lib.sel.has(+r.dataset.id))); showInspector();
+});
+// niente menu del browser (Indietro, Aggiorna, Stampa, Esamina...) fuori dai campi di testo
+document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input,textarea,[contenteditable]")) e.preventDefault(); });
 
 /* riquadro del brano selezionato (vista LIBRARY, sotto le sezioni del pannello di destra) */
 function showTrackInfo() {
@@ -2426,7 +2482,7 @@ $("#stars").addEventListener("click", async (e) => {
 function menu(e, items) {
   const m = $("#ctx");
   m.innerHTML = items.map((it, k) => (it === "-" ? "<hr>" : `<div data-k="${k}">${esc(it[0])}</div>`)).join("");
-  m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - 220) + "px"; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 6) + "px";
+  m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - 220) + "px"; m.style.top = Math.max(6, Math.min(e.clientY, innerHeight - m.offsetHeight - 6)) + "px";
   m.onclick = (ev) => { const k = ev.target.dataset.k; if (k !== undefined) items[k][1](); m.hidden = true; };
 }
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#ctx")) $("#ctx").hidden = true; });

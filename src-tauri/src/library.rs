@@ -200,6 +200,10 @@ impl Library {
         }
         out
     }
+    /// Percorso, artista e titolo di un brano (per cercarne la copertina online).
+    pub fn track_meta(&self, id: i64) -> Option<(String, String, String)> {
+        self.db.lock().query_row("SELECT path, COALESCE(artist,''), COALESCE(title,'') FROM tracks WHERE id=?", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok()
+    }
     pub fn paths_of(&self, ids: &[i64]) -> Vec<String> {
         let db = self.db.lock();
         ids.iter().filter_map(|id| db.query_row("SELECT path FROM tracks WHERE id=?", [id], |r| r.get(0)).ok()).collect()

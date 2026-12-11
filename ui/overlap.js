@@ -61,7 +61,7 @@ function ovDraw() {
 }
 
 function ovApply() {
-  const b = document.body, want = OVW.on && b.classList.contains("vw-ok") && !b.classList.contains("ultrawide");
+  const b = document.body, want = OVW.on && b.classList.contains("vw-ok");
   if (want !== OVW.cls) { OVW.cls = want; b.classList.toggle("ovw", want); window.dispatchEvent(new Event("resize")); }
   const btn = $("#ovBtn"); if (btn) { btn.classList.toggle("on", OVW.on); btn.setAttribute("aria-pressed", String(OVW.on)); }
 }

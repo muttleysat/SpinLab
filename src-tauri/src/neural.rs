@@ -39,7 +39,9 @@ mod imp {
     use beat_this::{BeatThis, RtenRuntime, Runtime};
 
     type Bt = BeatThis<<RtenRuntime as Runtime>::Model>;
-    static TRACKER: parking_lot::Mutex<Option<Bt>> = parking_lot::Mutex::new(None);
+    /// piu' istanze (10 MB l'una) cosi' i brani della coda si affinano in parallelo invece di aspettare uno alla volta
+    const POOL: usize = 4;
+    static TRACKERS: [parking_lot::Mutex<Option<Bt>>; POOL] = [const { parking_lot::Mutex::new(None) }; POOL];
 
     fn sha256_hex(p: &Path) -> Option<String> {
         use sha2::{Digest, Sha256};
@@ -90,12 +92,17 @@ mod imp {
         if UNAVAILABLE.load(Ordering::SeqCst) {
             return None;
         }
-        let mut g = TRACKER.lock();
+        let mut g = match TRACKERS.iter().find_map(|m| m.try_lock()) {
+            Some(g) => g,
+            None => TRACKERS[0].lock(),
+        };
         if g.is_none() {
             // rten userebbe tutti i core fisici e soffocherebbe interfaccia e audio (waveform a scatti, stem piu' lenti): pochi thread,
             // l'analisi e' un lavoro di sottofondo e puo' metterci qualche secondo in piu'. Va impostato prima della prima inferenza.
             if std::env::var_os("RTEN_NUM_THREADS").is_none() {
-                std::env::set_var("RTEN_NUM_THREADS", "3");
+                // 3 su macchine normali; con molti core (>= 12) di piu', perche' il tempo per brano scala quasi linearmente
+                let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+                std::env::set_var("RTEN_NUM_THREADS", (cores / 3).clamp(3, 8).to_string());
             }
             let loaded = ensure(dir, MEL_FILE, MEL_SHA).and_then(|m| {
                 let b = ensure(dir, BEAT_FILE, BEAT_SHA)?;

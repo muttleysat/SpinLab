@@ -2,6 +2,7 @@
 mod analysis;
 mod beats;
 mod audio;
+mod covers;
 mod cue;
 mod camelot;
 mod decode;
@@ -812,6 +813,12 @@ fn midi_map_set(a: State<'_, App>, json: String) -> Result<(), String> {
     std::fs::write(a.dir.join("midimap.json"), json).map_err(|e| e.to_string())
 }
 
+/// Salva un file di testo scelto dall'utente (tracklist TXT / CSV)
+#[tauri::command]
+fn write_text_file(path: String, text: String) -> Result<(), String> {
+    std::fs::write(path, text).map_err(|e| e.to_string())
+}
+
 // ---------------------------------------------------------------- registrazione
 
 #[derive(Default)]
@@ -998,16 +1005,24 @@ fn playlist_move(lib: State<'_, Arc<Library>>, id: i64, track: i64, to: i64) {
     lib.playlist_move(id, track, to)
 }
 
-/// Copertina incorporata nel file (se c'e'), ridotta a `size` pixel e codificata come data URL JPEG.
+/// La copertina di un brano: incorporata nel file o, senza, quella scaricata (cache `covers/`); `None` se non ce n'e'.
+fn art_bytes(data_dir: &std::path::Path, path: &str) -> Option<Vec<u8>> {
+    use lofty::file::TaggedFileExt;
+    if let Ok(f) = lofty::read_from_path(path) {
+        if let Some(pic) = f.primary_tag().or_else(|| f.first_tag()).and_then(|t| t.pictures().first().map(|p| p.data().to_vec())) {
+            return Some(pic);
+        }
+    }
+    std::fs::read(covers::cache_file(data_dir, path)).ok()
+}
+
+/// Copertina del brano (incorporata o scaricata), ridotta a `size` pixel e codificata come data URL JPEG.
 #[tauri::command]
-async fn track_art(path: String, size: u32) -> Option<String> {
-    tauri::async_runtime::spawn_blocking(move || -> Option<String> {
+async fn track_art(app: State<'_, App>, path: String, size: u32) -> Result<Option<String>, ()> {
+    let dir = app.dir.clone();
+    Ok(tauri::async_runtime::spawn_blocking(move || -> Option<String> {
         use base64::Engine as _;
-        use lofty::file::TaggedFileExt;
-        let f = lofty::read_from_path(&path).ok()?;
-        let tag = f.primary_tag().or_else(|| f.first_tag())?;
-        let pic = tag.pictures().first()?;
-        let img = image::load_from_memory(pic.data()).ok()?;
+        let img = image::load_from_memory(&art_bytes(&dir, &path)?).ok()?;
         let size = size.clamp(16, 512);
         let thumb = img.thumbnail(size, size).to_rgb8();
         let mut out = std::io::Cursor::new(Vec::new());
@@ -1016,7 +1031,91 @@ async fn track_art(path: String, size: u32) -> Option<String> {
     })
     .await
     .ok()
-    .flatten()
+    .flatten())
+}
+
+/// brani con ricerca delle copertine in corso (una sola alla volta)
+static COVER_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Cerca online le copertine dei brani scelti (iTunes, poi Deezer) e le salva in cache. Con `only_missing` salta i brani che ne hanno gia'
+/// una. Avanzamento: evento "cover-progress" (fatti, totale, trovate), per ogni copertina "cover-done" (percorso).
+#[tauri::command]
+fn cover_fetch(app: tauri::AppHandle, st: State<'_, App>, lib: State<'_, Arc<Library>>, ids: Vec<i64>, only_missing: bool) -> Result<(), String> {
+    use std::sync::atomic::Ordering::SeqCst;
+    if COVER_BUSY.swap(true, SeqCst) {
+        return Err("ricerca copertine gia' in corso".into());
+    }
+    let (dir, lib) = (st.dir.clone(), lib.inner().clone());
+    std::thread::spawn(move || {
+        stems::background_priority();
+        let total = ids.len();
+        let mut found = 0usize;
+        for (k, id) in ids.iter().enumerate() {
+            if let Some((path, artist, title)) = lib.track_meta(*id) {
+                if !(only_missing && art_bytes(&dir, &path).is_some()) {
+                    if matches!(covers::fetch(&covers::cache_file(&dir, &path), &artist, &title), Ok(true)) {
+                        found += 1;
+                        let _ = app.emit("cover-done", path);
+                    }
+                    // pochi richieste al secondo: i servizi gratuiti hanno dei limiti
+                    std::thread::sleep(std::time::Duration::from_millis(350));
+                }
+            }
+            let _ = app.emit("cover-progress", (k + 1, total, found));
+        }
+        COVER_BUSY.store(false, SeqCst);
+    });
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct CoverCand {
+    /// miniatura come data URL
+    thumb: String,
+    full: String,
+    label: String,
+}
+
+/// Le copertine candidate per un brano (iTunes e Deezer), con le miniature, per sceglierne una a mano.
+#[tauri::command]
+async fn cover_candidates(lib: State<'_, Arc<Library>>, id: i64) -> Result<Vec<CoverCand>, String> {
+    let (_, artist, title) = lib.track_meta(id).ok_or("brano non trovato")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let cands = covers::candidates(&artist, &title);
+        // le miniature si scaricano in parallelo
+        let thumbs: Vec<Option<String>> = std::thread::scope(|s| {
+            let hs: Vec<_> = cands.iter().map(|c| s.spawn(|| covers::thumb_data_url(&c.thumb))).collect();
+            hs.into_iter().map(|h| h.join().ok().flatten()).collect()
+        });
+        cands.into_iter().zip(thumbs).filter_map(|(c, t)| Some(CoverCand { thumb: t?, full: c.full, label: c.label })).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Usa come copertina del brano la candidata scelta (indirizzo preso da `cover_candidates`).
+#[tauri::command]
+async fn cover_set(app: tauri::AppHandle, st: State<'_, App>, lib: State<'_, Arc<Library>>, id: i64, url: String) -> Result<(), String> {
+    let (path, _, _) = lib.track_meta(id).ok_or("brano non trovato")?;
+    let dest = covers::cache_file(&st.dir, &path);
+    tauri::async_runtime::spawn_blocking(move || covers::save_url(&dest, &url)).await.map_err(|e| e.to_string())??;
+    let _ = app.emit("cover-done", path);
+    Ok(())
+}
+
+/// Toglie le copertine scaricate dei brani (quelle incorporate nei file non si toccano). Restituisce quante ne ha tolte.
+#[tauri::command]
+fn cover_remove(app: tauri::AppHandle, st: State<'_, App>, lib: State<'_, Arc<Library>>, ids: Vec<i64>) -> usize {
+    let mut n = 0;
+    for id in ids {
+        if let Some((path, _, _)) = lib.track_meta(id) {
+            if std::fs::remove_file(covers::cache_file(&st.dir, &path)).is_ok() {
+                n += 1;
+                let _ = app.emit("cover-done", path);
+            }
+        }
+    }
+    n
 }
 
 // ---------------------------------------------------------------- stem (voce / strumentale)
@@ -1390,7 +1489,7 @@ fn queue_analysis(app: &tauri::AppHandle, q: &Arc<AnalysisQueue>, lib: &Arc<Libr
             }
         }
     }
-    let want = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1).clamp(1, 3));
+    let want = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(1).clamp(1, 4));
     while q.workers.load(SeqCst) < want && !q.pending.lock().is_empty() {
         q.workers.fetch_add(1, SeqCst);
         let (q, lib, app) = (q.clone(), lib.clone(), app.clone());
@@ -1746,8 +1845,8 @@ pub fn run() {
             playlist_add, playlist_remove, playlist_move, audio_info, audio_set, startup_files, grid_cmd,
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
-            stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art,
-            drum_load, drum_cmd, drum_save, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
+            stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, cover_fetch, cover_candidates, cover_set, cover_remove,
+            drum_load, drum_cmd, drum_save, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .run(tauri::generate_context!())

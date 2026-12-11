@@ -86,6 +86,7 @@
       <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input id="search" type="search" placeholder="Cerca brani, artisti, tag, chiave, BPM…" autocomplete="off">
       <span id="resCount"></span>
+      <span id="hmRef" data-noi18n hidden></span><button id="hmBtn" class="ico hmbtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><b>ARMONICI</b></button>
       <button id="brUp" class="ico" title="Brano precedente (freccia su)">&#9650;</button><button id="brDown" class="ico" title="Brano successivo (freccia giù). Invio: carica sul deck in uso">&#9660;</button>
       <button id="inspBtn" class="ico" title="Tag e informazioni del brano selezionato"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
@@ -118,7 +119,7 @@
 
   <aside id="rpanel">
     <nav class="ptabs">
-      <button data-pn="automix">AUTOMIX</button><button data-pn="sampler">SAMPLER</button><button data-pn="drums">DRUMS</button><button data-pn="stems" class="on">STEMS</button>
+      <button data-pn="automix">AUTOMIX</button><button data-pn="sampler">SAMPLER</button><button data-pn="drums">DRUMS</button><button data-pn="history">STORICO</button><button data-pn="stems" class="on">STEMS</button>
     </nav>
     <div class="tgtrow"><span>DECK</span><div id="tgt"></div><span class="stm" id="stemStatus"></span></div>
 
@@ -131,6 +132,11 @@
       </div>
       <div id="amStatus" class="amstatus"></div>
       <div id="amQueue" class="amqueue"></div>
+    </div>
+    <div class="pn" id="pn-history">
+      <div class="histop"><select id="hisSes" title="Serata"></select><button id="hisNew" title="Chiude la serata e ne comincia una nuova">Nuova serata</button><button id="hisDel" title="Cancella la serata scelta dallo storico">Cancella</button></div>
+      <div class="histop"><button id="hisCopy" title="Copia la tracklist (tempo e «artista - titolo»), pronta da incollare su Mixcloud">Copia tracklist</button><button id="hisTxt" title="Salva un file di testo con tempo, orario, brano, tonalità, BPM e deck">Salva TXT</button><button id="hisCsv" title="Salva un file CSV (si apre in Excel) con tutti i dati">Salva CSV</button></div>
+      <div id="hisList" class="hislist"></div>
     </div>
     <div class="pn" id="pn-sampler">
       <div class="sampler-head"><span>VOL</span><input type="range" id="samplerVol" min="0" max="1.5" step="0.01" value="0.8">
@@ -363,6 +369,8 @@ SOFTWARE.</pre></details>
 <script src="live.js"></script>
 <script src="nojog.js"></script>
 <script src="overlap.js"></script>
+<script src="history.js"></script>
+<script src="harmonic.js"></script>
 <script src="automix.js"></script>
 <script src="cockpit.js"></script>
 <script src="mobile.js"></script>
