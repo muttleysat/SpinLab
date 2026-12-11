@@ -1469,6 +1469,8 @@ pub struct Mixer {
     pub note_seq: u32,
     /// registrazione dell'uscita master (se attiva): cattura tutto, deck con effetti, campionatore e batteria
     pub rec: Option<crate::recorder::Tap>,
+    /// diretta: lo stesso segnale del master va anche a un server RTMP (stream.rs)
+    pub live: Option<crate::recorder::Tap>,
 }
 
 impl Mixer {
@@ -1499,6 +1501,7 @@ impl Mixer {
             last_note: -1,
             note_seq: 0,
             rec: None,
+            live: None,
         }
     }
 
@@ -1561,6 +1564,9 @@ impl Mixer {
         // registrazione: il segnale finale del master, dopo il limitatore, uguale a quello che va alle casse
         if let Some(r) = &self.rec {
             r.push(out);
+        }
+        if let Some(l) = &self.live {
+            l.push(out);
         }
         self.render_cue(out);
     }

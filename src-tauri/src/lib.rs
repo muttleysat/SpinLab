@@ -20,6 +20,7 @@ mod midi;
 mod recorder;
 mod preview;
 mod stems;
+mod stream;
 mod tempo;
 mod video;
 
@@ -809,6 +810,55 @@ fn midi_map_set(a: State<'_, App>, json: String) -> Result<(), String> {
 
 #[derive(Default)]
 struct RecState(Mutex<Option<recorder::Recorder>>);
+
+/// Diretta in corso (stream.rs).
+#[derive(Default)]
+struct LiveState(Mutex<Option<stream::Streamer>>);
+
+/// Avvia la diretta dell'uscita master verso un server RTMP o RTMPS (Mixcloud Live, YouTube, Twitch...). Si puo' registrare nello stesso tempo.
+#[tauri::command]
+fn live_start(app: State<'_, App>, live: State<'_, LiveState>, cfg: stream::Config) -> Result<(), String> {
+    let mut g = live.0.lock();
+    if let Some(s) = g.as_ref() {
+        if !s.is_dead() {
+            return Err("c'e' gia' una diretta in corso".into());
+        }
+    }
+    let sr = app.mixer.lock().sr;
+    eprintln!("[{:.0}] diretta: avvio verso {}", engine::now_ms(), stream::redacted(&cfg));
+    let (s, tap) = stream::start(cfg, sr)?;
+    app.mixer.lock().live = Some(tap);
+    *g = Some(s);
+    Ok(())
+}
+
+/// Ferma la diretta.
+#[tauri::command]
+fn live_stop(app: State<'_, App>, live: State<'_, LiveState>) -> stream::StreamStatus {
+    let s = live.0.lock().take();
+    app.mixer.lock().live = None; // il canale si chiude e FFmpeg riceve la fine
+    s.map(|s| s.finish()).unwrap_or_default()
+}
+
+/// Come va la diretta (stato, tempo, kbps, velocita', tentativi, errore): l'interfaccia lo chiede ogni secondo.
+#[tauri::command]
+fn live_status(app: State<'_, App>, live: State<'_, LiveState>) -> stream::StreamStatus {
+    let mut g = live.0.lock();
+    match g.as_ref() {
+        Some(s) if s.is_dead() => {
+            let mut st = s.status();
+            if st.state != "error" {
+                st.state = "off".into();
+            }
+            // il thread e' finito (troppi errori): si libera il mixer
+            app.mixer.lock().live = None;
+            *g = None;
+            st
+        }
+        Some(s) => s.status(),
+        None => stream::StreamStatus { state: "off".into(), ..Default::default() },
+    }
+}
 
 #[derive(Serialize)]
 struct RecResult {
@@ -1621,6 +1671,7 @@ pub fn run() {
             app.manage(q.clone());
             app.manage(Arc::new(StemQueue::default()));
             app.manage(RecState::default());
+            app.manage(LiveState::default());
             // separazione degli stem in tempo reale per i deck (il thread parte piu' sotto, a mixer pronto)
             let hub = stems::Hub::new();
             app.manage(hub.clone());
@@ -1690,7 +1741,7 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art,
-            drum_load, drum_cmd, drum_save, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, audio_current, rec_start, rec_stop,
+            drum_load, drum_cmd, drum_save, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .run(tauri::generate_context!())

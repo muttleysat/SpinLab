@@ -1643,3 +1643,17 @@ body.skin-neon .fader .fcap::before, body.skin-neon .fader .fcap::after { displa
 #stemCols .stcol .ms button { border-color: color-mix(in srgb, var(--sc) 50%, #2a2f3c); color: color-mix(in srgb, var(--sc) 80%, #fff); }
 #stemCols .stcol .ms button.s.on { background: var(--sc); border-color: var(--sc); color: #14101c; box-shadow: 0 0 8px color-mix(in srgb, var(--sc) 50%, transparent); }
 #stemCols .stcol .ms button.m.on { background: repeating-linear-gradient(45deg, rgba(0,0,0,.45) 0 4px, transparent 4px 8px), color-mix(in srgb, var(--sc) 28%, #15121c); border-color: var(--sc); color: var(--sc); }
+
+/* diretta: indicatore LIVE accanto a REC e pannello nelle Impostazioni */
+#liveInd { display: flex; align-items: center; gap: 7px; padding: 3px 9px; border-radius: 14px; cursor: pointer; font-variant-numeric: tabular-nums; border: 1px solid #3f4660; background: transparent; }
+#liveInd i { width: 10px; height: 10px; border-radius: 50%; background: #6f7894; }
+#liveInd b { font-size: 12px; letter-spacing: 1.5px; color: #aeb7cf; } #liveInd span { font-size: 13px; color: #fff; }
+#liveInd.idle b, #liveInd.idle span { display: none; }
+#liveInd.idle:hover, #liveInd.err { border-color: #ff3b4e; }
+#liveInd.on { background: #0d2a1c; border-color: #00e676; } #liveInd.on i { background: #00e676; box-shadow: 0 0 8px #00e676; animation: recblink 1.4s steps(2, start) infinite; } #liveInd.on b { color: #7dffb5; }
+#liveInd.wait { background: #2e2408; border-color: #ffc21a; } #liveInd.wait i { background: #ffc21a; animation: recblink .7s steps(2, start) infinite; } #liveInd.wait b { color: #ffd86b; }
+#liveInd.err i { background: #ff3b4e; }
+.livestat { margin: 10px 0 2px; padding: 7px 10px; border-radius: 7px; background: #11141c; border: 1px solid #2a3040; font-size: 13px; color: var(--dim); }
+.livestat.ok { color: #7dffb5; border-color: #1f6b46; } .livestat.wait { color: #ffd86b; border-color: #6b5a1f; } .livestat.bad { color: #ff8b97; border-color: #7a2630; }
+.liveerr { margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: #2a0f14; border: 1px solid #7a2630; color: #ff9aa4; font-size: 12px; word-break: break-word; }
+#liveImgRow .row { display: flex; gap: 6px; } #liveImgRow .row input { flex: 1; }
