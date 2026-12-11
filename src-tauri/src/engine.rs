@@ -464,6 +464,31 @@ impl Deck {
             t
         }
     }
+    /// Porta un punto del loop sull'attacco (kick, transiente) piu' vicino, entro 40 ms. La griglia dei battiti ha un errore di qualche
+    /// millisecondo rispetto al suono: l'inizio del loop cadeva un po' prima dell'attacco e la fine un po' dopo (o viceversa), e al
+    /// ripartire si sentiva un secondo kick sovrapposto. Inizio e fine usano lo stesso criterio, quindi cadono nella stessa fase.
+    /// Solo con QUANTIZE acceso; se non c'e' un attacco chiaro il punto resta dov'e'.
+    fn refine_onset(&self, t: f64) -> f64 {
+        if !self.quantize { return t; }
+        let Some(tr) = self.track.as_ref() else { return t };
+        let sr = tr.sr as f64;
+        let frames = tr.frames() as isize;
+        let (win, hop) = ((0.001 * sr) as isize, 2isize);
+        let c = (t * sr).round() as isize;
+        let (lo, hi) = ((c - (0.040 * sr) as isize - win).max(0), (c + (0.040 * sr) as isize + win).min(frames - 1));
+        if hi - lo < 4 * win { return t; }
+        let env = |k: isize| -> f32 { (k..k + win).map(|f| { let i = f.clamp(0, frames - 1) as usize * 2; (tr.data[i].abs() + tr.data[i + 1].abs()) * 0.5 }).sum::<f32>() };
+        let (mut best, mut best_k) = (0f32, None);
+        let mut k = lo;
+        while k + 2 * win <= hi {
+            let (a, b) = (env(k), env(k + win));
+            let rise = b - a;
+            // un attacco vero: l'energia sale di almeno 3 volte e in modo netto in valore assoluto
+            if rise > best && b > 3.0 * a + 0.04 * win as f32 { best = rise; best_k = Some(k); }
+            k += hop;
+        }
+        match best_k { Some(k) => (k + win) as f64 / sr, None => t }
+    }
     pub fn hot_cue_press(&mut self, i: usize) {
         if self.track.is_none() || i >= 8 { return; }
         match self.hot_cues[i] {
@@ -483,8 +508,10 @@ impl Deck {
     pub fn loop_auto(&mut self) {
         if self.track.is_none() { return; }
         let start = self.snap(self.pos_sec());
-        self.loop_in = start * self.sr as f64;
-        self.loop_out = self.loop_end_sec(start, self.loop_beats) * self.sr as f64;
+        let a = self.refine_onset(start);
+        // la fine si cerca attorno a "inizio vero + durata sulla griglia": cosi' l'errore della griglia sull'inizio non si somma a quello della fine
+        self.loop_in = a * self.sr as f64;
+        self.loop_out = self.refine_onset(self.loop_end_sec(start, self.loop_beats) + (a - start)) * self.sr as f64;
         self.loop_on = true;
     }
     /// fine (secondi) di un loop che parte a `start` e dura `beats` battiti, misurata sulla griglia (segue anche i cambi di tempo)
@@ -512,9 +539,11 @@ impl Deck {
     }
     pub fn loop_in_here(&mut self) {
         if self.track.is_none() { return; }
-        self.loop_in = self.snap(self.pos_sec()) * self.sr as f64;
+        let g = self.snap(self.pos_sec());
+        let a = self.refine_onset(g);
+        self.loop_in = a * self.sr as f64;
         if self.loop_out <= self.loop_in + 64.0 {
-            self.loop_out = self.loop_end_sec(self.loop_in / self.sr as f64, self.loop_beats) * self.sr as f64;
+            self.loop_out = self.refine_onset(self.loop_end_sec(g, self.loop_beats) + (a - g)) * self.sr as f64;
             self.loop_on = false;
         }
     }
@@ -526,7 +555,7 @@ impl Deck {
             self.loop_on = false;
             return;
         }
-        let o = self.snap(self.pos_sec()) * self.sr as f64;
+        let o = self.refine_onset(self.snap(self.pos_sec())) * self.sr as f64;
         if o > self.loop_in + 64.0 {
             self.loop_out = o;
             self.loop_on = true;
@@ -537,7 +566,7 @@ impl Deck {
     pub fn loop_size(&mut self, beats: f64) {
         self.loop_beats = beats.clamp(0.03125, 64.0);
         if self.loop_on {
-            self.loop_out = self.loop_end_sec(self.loop_in / self.sr as f64, self.loop_beats) * self.sr as f64;
+            self.loop_out = self.refine_onset(self.loop_end_sec(self.loop_in / self.sr as f64, self.loop_beats)) * self.sr as f64;
         }
     }
 
@@ -3241,6 +3270,89 @@ mod tests {
         assert_eq!(snap_beats(0.49), 0.5);
         assert_eq!(snap_beats(6.0), 6.0);
         assert_eq!(snap_beats(3.37), 3.37);
+    }
+
+    /// precisione del loop: un treno di clic a 120 bpm in loop di 4 battiti deve ripetersi senza scarti, anche con key lock e pitch
+    #[test]
+    fn loop_repeats_without_timing_errors() {
+        let sr = 44100u32;
+        let n = sr as usize * 120;
+        let mut data = vec![0f32; n * 2];
+        for b in 0..238 {
+            let s0 = (b as f64 * 0.5 * sr as f64).round() as usize;
+            for k in 0..130 {
+                let v = (2.0 * std::f32::consts::PI * 1500.0 * k as f32 / sr as f32).sin() * (-(k as f32) / 25.0).exp() * 0.9;
+                if s0 + k < n { data[(s0 + k) * 2] = v; data[(s0 + k) * 2 + 1] = v; }
+            }
+        }
+        for (keylock, tempo) in [(false, 0.0), (true, 0.0), (true, 0.03), (false, 0.03)] {
+            let mut d = Deck::new(sr, 0);
+            d.load(Arc::new(Track { name: "c".into(), path: String::new(), data: Arc::new(data.clone()), sr, beats: (0..238).map(|k| k as f64 * 0.5).collect(), bpm: 120.0, key: None, downbeat: 0 }));
+            d.keylock = keylock; d.tempo = tempo; d.quantize = true;
+            d.set_pos_sec(8.0);
+            d.loop_beats = 4.0;
+            d.loop_auto();
+            d.playing = true;
+            let mut buf = vec![0f32; 512];
+            let mut left: Vec<f32> = Vec::new();
+            for _ in 0..(sr as usize * 20 / 256) {
+                d.render(&mut buf, 1.0);
+                for i in 0..256 { left.push(buf[i * 2]); }
+            }
+            let mut onsets: Vec<f64> = Vec::new();
+            let (mut quiet, mut pre) = (1000usize, 0f32);
+            for (i, v) in left.iter().enumerate() {
+                if v.abs() > 0.25 && quiet > 600 && i > sr as usize {
+                    onsets.push(i as f64 / sr as f64);
+                    quiet = 0;
+                    // pre-eco: fra un clic e l'altro c'e' silenzio; energia nei 30 ms prima dell'attacco = sovrapposizione al punto di ripartenza
+                    let a = i.saturating_sub((0.030 * sr as f64) as usize);
+                    let m = left[a..i.saturating_sub(40)].iter().fold(0f32, |m, x| m.max(x.abs()));
+                    pre = pre.max(m);
+                } else { quiet += 1; }
+            }
+            eprintln!("   pre-eco massimo prima dei clic: {pre:.3} (0 = nessuna sovrapposizione)");
+            let r = 1.0 + tempo;
+            let onsets: Vec<f64> = onsets.into_iter().filter(|x| *x > 1.0).collect();
+            let gaps: Vec<f64> = onsets.windows(2).map(|w| (w[1] - w[0]) * 1000.0).collect();
+            let want = 500.0 / r;
+            let worst = gaps.iter().map(|g| (g - want).abs()).fold(0.0, f64::max);
+            // periodo del loop (4 clic): non deve slittare nel tempo
+            let per: Vec<f64> = onsets.windows(5).map(|w| (w[4] - w[0]) * 1000.0).collect();
+            let pw = per.iter().map(|g| (g - 4.0 * want).abs()).fold(0.0, f64::max);
+            eprintln!("loop keylock={keylock} tempo={tempo}: {} clic, scarto massimo tra clic {worst:.2} ms, scarto periodo {pw:.2} ms", onsets.len());
+            assert!(onsets.len() >= 30, "clic persi: {}", onsets.len());
+            assert!(worst < 1.5 && pw < 1.0, "loop impreciso (keylock={keylock}, tempo={tempo}): clic {worst:.2} ms, periodo {pw:.2} ms");
+        }
+    }
+
+    /// la griglia ha qualche millisecondo di errore rispetto ai kick: inizio e fine del loop devono cadere nella stessa fase dell'attacco
+    #[test]
+    fn loop_points_snap_to_kick_onsets() {
+        let sr = 44100u32;
+        let n = sr as usize * 60;
+        let mut data = vec![0f32; n * 2];
+        // kick ogni 0,5015 s (il vero tempo e' un po' piu' lento della griglia a 120 bpm: qui a 8 s la griglia e' 36 ms prima del kick e
+        // a 10 s 42 ms prima, quindi 4 battiti di griglia sono 6 ms meno di 4 battiti veri)
+        let kicks: Vec<f64> = (0..110).map(|k| 0.012 + k as f64 * 0.5015).collect();
+        for t0 in &kicks {
+            let s0 = (t0 * sr as f64).round() as usize;
+            for k in 0..3000usize {
+                let v = (2.0 * std::f32::consts::PI * 60.0 * k as f32 / sr as f32).sin() * (-(k as f32) / 900.0).exp() * 0.9;
+                if s0 + k < n { data[(s0 + k) * 2] += v; data[(s0 + k) * 2 + 1] += v; }
+            }
+        }
+        let mut d = Deck::new(sr, 0);
+        d.load(Arc::new(Track { name: "k".into(), path: String::new(), data: Arc::new(data), sr, beats: (0..118).map(|k| k as f64 * 0.5).collect(), bpm: 120.0, key: None, downbeat: 0 }));
+        d.quantize = true; d.playing = false;
+        d.set_pos_sec(8.0);
+        d.loop_beats = 4.0;
+        d.loop_auto();
+        let (a, b) = (d.loop_in / sr as f64, d.loop_out / sr as f64);
+        let near = |t: f64| kicks.iter().cloned().fold(f64::MAX, |m, k| if (k - t).abs() < (m - t).abs() { k } else { m });
+        let (ka, kb) = (near(a), near(b));
+        eprintln!("loop {a:.4}-{b:.4}  kick vicini {ka:.4} {kb:.4}");
+        assert!(((a - ka) - (b - kb)).abs() < 0.001, "inizio e fine devono avere la stessa fase rispetto al kick: {:.2} ms contro {:.2} ms", (a - ka) * 1000.0, (b - kb) * 1000.0);
     }
 
     /// SYNC + cue: premere play su un battito non salta avanti di mezzo battito: aspetta il battito della guida e parte dal cue

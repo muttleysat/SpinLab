@@ -1827,3 +1827,12 @@ body.nojog .deck.sec-on .secpanel .secfoot { margin-top: 12px; }
 /* skin Retro, Zolthar: il nome della sezione in un piccolo box crema (come i tasti), cosi' si legge sull'alluminio */
 body.skin-retro.nojog .sectile .stn { width: fit-content; max-width: 100%; padding: 1px 7px; font-size: 11px; font-weight: 600; letter-spacing: .3px; color: var(--rt-ink); background: var(--rt-cream); border: 1px solid #8f897c; border-radius: 4px; box-shadow: 0 1px 0 #7d776b, inset 0 1px 0 #fff; }
 body.skin-retro.nojog .sectile.empty .stn { visibility: hidden; }
+
+/* waveform in parallelo (pulsante PARALLEL): striscia a tutta larghezza fra la barra in alto e i deck. L'altezza si prende alla libreria
+   (la grafica e' progettata per 940 px: 84 px alla striscia e 84 in meno alla libreria, cosi' la scala non cambia) */
+#ovstrip { display: none; }
+body.ovw #ovstrip { display: block; grid-row: 2; margin: 6px 6px 0; background: #07070a; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 0; }
+body.ovw #ovstrip canvas { display: block; width: 100%; height: 100%; }
+body.ovw #app { grid-template-rows: 44px 84px minmax(500px, 57fr) minmax(306px, 43fr); }
+body.ovw.skin-neon #app { grid-template-rows: 76px 84px minmax(500px, 57fr) minmax(306px, 43fr); }
+body.ovw #top { grid-row: 1; } body.ovw #stage { grid-row: 3; } body.ovw #lower { grid-row: 4; }
