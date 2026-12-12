@@ -1882,3 +1882,59 @@ body.ovw.ultrawide #browser { grid-column: 3; grid-row: 2 / 5; }
 #covDlg .cvitem img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; display: block; }
 #covDlg .cvitem span { font-size: 10px; line-height: 1.25; color: var(--dim); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 #covDlg .cvfoot { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+/* hot cue con nome e colore scelto: il pad prende il colore in tutte le skin */
+.hcgrid button.cn { font-size: 10px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 3px; }
+html body :is(.deck, #mixer) .hcgrid button.set[data-cc] { color: #fff; text-shadow: 0 1px 2px #000a; border-color: var(--hc); background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 70%, #fff 0%), color-mix(in srgb, var(--hc) 45%, #0b0b10)); box-shadow: 0 0 10px color-mix(in srgb, var(--hc) 55%, transparent); }
+
+/* playlist intelligenti */
+#newSmart { margin-left: 2px; }
+#smDlg { width: 560px; max-width: 94vw; }
+#smDlg .smgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+#smDlg .smgrid label { margin: 6px 0; }
+#smDlg .smgrid label.smchk { display: flex; align-items: center; gap: 8px; align-self: end; margin-bottom: 10px; }
+#smDlg input[type=number], #smDlg input:not([type]), #smDlg select { width: 100%; box-sizing: border-box; }
+#smDlg .smcount { color: var(--dim); font-size: 12px; margin: 8px 0 4px; }
+#smDlg .smfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+/* righe di brani con il file mancante e finestra di manutenzione della libreria */
+#tracks tbody tr.miss td { opacity: .45; } #tracks tbody tr.miss td:nth-child(3) { text-decoration: line-through; opacity: .6; }
+#mtDlg { width: 780px; max-width: 94vw; }
+#mtDlg .mttabs { display: flex; gap: 6px; margin-bottom: 10px; }
+#mtDlg .mttabs button { padding: 6px 14px; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--dim); cursor: pointer; font-weight: 600; letter-spacing: .5px; }
+#mtDlg .mttabs button.on { color: #fff; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+#mtDlg .mtnote, #mtDlg .mtmsg { color: var(--dim); font-size: 12px; margin: 6px 0 10px; }
+#mtDlg .mtlist { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+#mtDlg .mtlist.small { max-height: 22vh; }
+#mtDlg .mtrow { display: grid; grid-template-columns: 22px 1fr auto; column-gap: 8px; align-items: center; padding: 5px 6px; border-radius: 6px; cursor: pointer; margin: 0; font-size: 12px; color: var(--text); }
+#mtDlg .mtrow:hover { background: var(--panel2); }
+#mtDlg .mtrow .mtp { grid-column: 2 / 4; color: var(--dim); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mtDlg .mtrow .mti { color: var(--dim); font-size: 11px; white-space: nowrap; }
+#mtDlg .mtrow.miss .mtt { text-decoration: line-through; }
+#mtDlg .mtgrp { border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 4px; } #mtDlg .mtgrp:last-child { border-bottom: 0; }
+#mtDlg .mtrow2 { display: grid; grid-template-columns: 200px 1fr; gap: 8px; padding: 3px 6px; font-size: 11px; } #mtDlg .mtrow2 span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mtDlg .mtact { display: flex; gap: 8px; margin: 12px 0 4px; }
+#mtDlg .mtfoot { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* Ableton Link */
+.lnkbtn { display: none; align-items: center; gap: 5px; padding: 0 9px; width: auto; font-size: 10px; letter-spacing: 1px; }
+.lnkbtn b { font-weight: 600; } .lnkbtn em { font-style: normal; font-size: 10px; min-width: 6px; color: var(--dim); }
+body.vw-ok .lnkbtn { display: inline-flex; }
+.lnkbtn.on { color: #ffd21f; border-color: #ffd21f; box-shadow: 0 0 10px rgba(255, 210, 31, .3); } .lnkbtn.on em { color: #ffd21f; }
+#linkPop { position: fixed; z-index: 60; width: 320px; padding: 12px 14px 14px; background: #121a2b; border: 1px solid #4a4760; border-radius: 12px; box-shadow: 0 16px 48px #000c; color: var(--text); font-size: 12px; }
+#linkPop .lkh { display: flex; align-items: center; justify-content: space-between; font-weight: 600; letter-spacing: 1.5px; font-size: 12px; }
+#linkPop .lkon { position: relative; width: 38px; height: 20px; cursor: pointer; margin: 0; display: block; }
+#linkPop .lkon input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+#linkPop .lkon i { position: absolute; inset: 0; border-radius: 10px; background: #2b3142; transition: background .15s; }
+#linkPop .lkon i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #c9cfe0; transition: transform .15s; }
+#linkPop .lkon input:checked + i { background: #b58a00; } #linkPop .lkon input:checked + i::after { transform: translateX(18px); background: #ffd21f; }
+#linkPop .lkpeers { margin: 6px 0 10px; color: var(--dim); }
+#linkPop .lkbody { display: grid; gap: 10px; } #linkPop.off .lkbody { opacity: .5; }
+#linkPop .lkrow { display: flex; align-items: center; gap: 8px; } #linkPop .lkrow label { flex: 1; color: var(--dim); margin: 0; display: block; }
+#linkPop .lkrow input { width: 76px; padding: 5px 6px; text-align: right; } #linkPop .lkrow span { color: var(--dim); }
+#linkPop .lkrow button { flex: 1; padding: 7px 8px; font-size: 11px; letter-spacing: .5px; }
+#linkPop .lkbeats { display: flex; gap: 8px; justify-content: center; } #linkPop .lkbeats i { width: 46px; height: 10px; border-radius: 5px; background: #2b3142; }
+#linkPop .lkbeats i.on { background: #ffd21f; box-shadow: 0 0 10px #ffd21f99; }
+#linkPop .lkmodes { display: flex; gap: 6px; } #linkPop .lkmodes button { flex: 1; padding: 7px 4px; letter-spacing: .6px; font-weight: 600; font-size: 11px; }
+#linkPop .lkmodes button.on { color: #ffd21f; border-color: #ffd21f; background: rgba(255, 210, 31, .12); }
+#linkPop .lkhelp { color: var(--dim); font-size: 11px; line-height: 1.4; }

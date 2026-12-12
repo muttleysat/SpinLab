@@ -11,6 +11,7 @@ mod fx;
 mod gridfit;
 mod lame;
 mod library;
+mod link;
 #[cfg(not(target_os = "android"))]
 mod midi;
 mod neural;
@@ -35,6 +36,7 @@ use tauri::{Emitter, Manager, State};
 
 struct App {
     mixer: Arc<Mutex<Mixer>>,
+    link: Arc<link::LinkShared>,
     audio: audio::Audio,
     dir: std::path::PathBuf,
 }
@@ -59,6 +61,8 @@ struct TrackInfo {
     ms: u128,
     decode_ms: u128,
     cached: bool,
+    /// hot cue salvati del brano (gia' impostati sul deck)
+    cues: Vec<library::CueRec>,
 }
 
 #[derive(Serialize)]
@@ -391,6 +395,7 @@ async fn load_track(
         return Err("superato".into()); // nel frattempo e' stato chiesto un altro brano per questo deck
     }
     let saved = lib.load_grid(&path);
+    let cues = lib.cues_get(&path);
     let (key, key_name, name, duration) = (track.key.map(camelot::camelot_code), track.key.map(camelot::key_name), track.name.clone(), track.duration());
     let (t_data, t_sr) = (track.data.clone(), track.sr);
     let neural_done = neural.is_some();
@@ -409,6 +414,12 @@ async fn load_track(
             d.grid_apply_saved(mode, edited.map(|g| beats::BeatGrid::from_text(&g)));
         }
         let g = d.grid_info().unwrap();
+        // hot cue salvati per questo brano
+        for c in &cues {
+            if (c.slot as usize) < 8 {
+                d.hot_cues[c.slot as usize] = Some(c.t);
+            }
+        }
         // volume: allineato a quello del brano che sta suonando su un altro deck
         m.normalize_deck(deck);
         (g.beats, g.downbeat, g.bpm, g.mode, g.labels, m.decks[deck].norm_db)
@@ -436,7 +447,60 @@ async fn load_track(
         ms: t_start.elapsed().as_millis(),
         decode_ms,
         cached: cache_hit,
+        cues,
     })
+}
+
+/// Allinea i hot cue salvati con quelli del deck (posizioni dal motore; nome e colore restano legati allo slot) e restituisce l'elenco.
+fn cues_merge(app: &App, lib: &Library, deck: usize, change: Option<(usize, Option<String>, Option<String>)>) -> Vec<library::CueRec> {
+    let (path, times) = {
+        let m = app.mixer.lock();
+        let d = &m.decks[deck];
+        match d.track.as_ref() {
+            Some(t) => (t.path.clone(), d.hot_cues),
+            None => return vec![],
+        }
+    };
+    let old = lib.cues_get(&path);
+    let mut out: Vec<library::CueRec> = vec![];
+    for (slot, t) in times.iter().enumerate() {
+        let Some(t) = *t else { continue };
+        let prev = old.iter().find(|c| c.slot as usize == slot);
+        let (mut name, mut color) = prev.map_or((String::new(), None), |c| (c.name.clone(), c.color.clone()));
+        if let Some((s, n, c)) = &change {
+            if *s == slot {
+                if let Some(n) = n {
+                    name = n.trim().chars().take(24).collect();
+                }
+                if let Some(c) = c {
+                    color = Some(c.clone()).filter(|c| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
+                }
+            }
+        }
+        out.push(library::CueRec { slot: slot as u8, t, name, color });
+    }
+    if out != old {
+        lib.cues_put(&path, &out);
+    }
+    out
+}
+
+/// Salva i hot cue attuali del deck (chiamato dall'interfaccia quando cambiano) e restituisce l'elenco con nomi e colori.
+#[tauri::command]
+fn cues_sync(app: State<'_, App>, lib: State<'_, Arc<Library>>, deck: usize) -> Vec<library::CueRec> {
+    if deck >= NUM_DECKS {
+        return vec![];
+    }
+    cues_merge(&app, &lib, deck, None)
+}
+
+/// Nome e/o colore di un hot cue (`None` = non cambia; colore vuoto = torna a quello del tema).
+#[tauri::command]
+fn cue_meta(app: State<'_, App>, lib: State<'_, Arc<Library>>, deck: usize, slot: usize, name: Option<String>, color: Option<String>) -> Vec<library::CueRec> {
+    if deck >= NUM_DECKS || slot >= 8 {
+        return vec![];
+    }
+    cues_merge(&app, &lib, deck, Some((slot, name, color)))
 }
 
 /// Modifica della griglia di un deck; la correzione viene salvata per quel file.
@@ -949,7 +1013,8 @@ async fn lib_search(lib: State<'_, Arc<Library>>, query: String, playlist: Optio
     let l = lib.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let t = std::time::Instant::now();
-        let r = l.search(&query, playlist, &sort, desc);
+        let mut r = l.search(&query, playlist, &sort, desc);
+        r.iter_mut().for_each(|t| t.missing = !std::path::Path::new(&t.path).exists());
         if t.elapsed() > std::time::Duration::from_millis(20) {
             eprintln!("[{:.0}] lib_search lento: {:.0} ms ({} brani)", engine::now_ms(), t.elapsed().as_secs_f64() * 1000.0, r.len());
         }
@@ -967,6 +1032,43 @@ fn lib_update_tags(lib: State<'_, Arc<Library>>, id: i64, update: TagUpdate) -> 
 #[tauri::command]
 fn lib_remove(lib: State<'_, Arc<Library>>, ids: Vec<i64>) {
     lib.remove_tracks(&ids)
+}
+
+/// Playlist intelligenti (filtri salvati) con il numero di brani che rispondono ora.
+#[tauri::command]
+fn smart_list(lib: State<'_, Arc<Library>>) -> Vec<library::SmartPl> {
+    lib.smart_list()
+}
+
+#[tauri::command]
+fn smart_save(lib: State<'_, Arc<Library>>, id: Option<i64>, name: String, filter: library::SmartFilter) -> Result<i64, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("serve un nome".into());
+    }
+    lib.smart_save(id, name, &filter)
+}
+
+#[tauri::command]
+fn smart_delete(lib: State<'_, Arc<Library>>, id: i64) {
+    lib.smart_delete(id)
+}
+
+/// Brani che rispondono ai filtri (anche per l'anteprima mentre si modificano), con la ricerca della barra e l'ordinamento.
+#[tauri::command]
+async fn smart_search(lib: State<'_, Arc<Library>>, filter: library::SmartFilter, query: String, sort: String, desc: bool) -> Result<Vec<LibTrack>, String> {
+    let l = lib.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut r = l.smart_search(&filter, &query, &sort, desc);
+        r.iter_mut().for_each(|t| t.missing = !std::path::Path::new(&t.path).exists());
+        r
+    })
+    .await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn smart_count(lib: State<'_, Arc<Library>>, filter: library::SmartFilter) -> i64 {
+    lib.smart_count(&filter)
 }
 
 #[tauri::command]
@@ -1537,6 +1639,103 @@ fn analyze_playlist(app: tauri::AppHandle, lib: State<'_, Arc<Library>>, q: Stat
     queue_analysis(&app, q.inner(), lib.inner(), paths);
 }
 
+// ---------------------------------------------------------------- Ableton Link
+
+/// Stato di Ableton Link per l'interfaccia (da richiedere spesso: serve anche alla fase dei battiti).
+#[tauri::command]
+fn link_state(app: State<'_, App>) -> link::LinkInfo {
+    app.link.info()
+}
+
+/// Accende o spegne Link e sceglie il modo (0 SEGUI, 1 GUIDA) e la correzione di fase in millisecondi. All'accensione il tempo di Link parte
+/// da quello del deck guida, se suona; se in rete c'e' gia' una sessione, Link adotta quella.
+#[tauri::command]
+fn link_set(app: State<'_, App>, enabled: bool, mode: u8, offset_ms: f64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    app.link.mode.store(if mode == link::MODE_LEAD { link::MODE_LEAD } else { link::MODE_FOLLOW }, Relaxed);
+    app.link.offset_us.store((offset_ms.clamp(-500.0, 500.0) * 1000.0) as i64, Relaxed);
+    if enabled && !app.link.enabled() {
+        if let Some(b) = app.mixer.lock().leader_bpm() {
+            app.link.set_tempo(b);
+        }
+    }
+    app.link.enable(enabled);
+}
+
+/// Cambia il tempo di tutta la sessione Link.
+#[tauri::command]
+fn link_tempo(app: State<'_, App>, bpm: f64) {
+    if bpm.is_finite() {
+        app.link.set_tempo(bpm);
+    }
+}
+
+/// Allinea la battuta di Link a quella del deck guida (sposta la linea del tempo di tutti i partecipanti).
+#[tauri::command]
+fn link_align(app: State<'_, App>) -> bool {
+    app.mixer.lock().link_align_to_leader()
+}
+
+// ---------------------------------------------------------------- manutenzione della libreria: file mancanti e doppioni
+
+/// Brani della libreria il cui file non c'e' piu'.
+#[tauri::command]
+async fn lib_missing(lib: State<'_, Arc<Library>>) -> Result<Vec<library::MissingTrack>, String> {
+    let l = lib.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || l.missing_tracks()).await.map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+struct RelinkScan {
+    found: Vec<library::RelinkMatch>,
+    left: usize,
+}
+
+/// Cerca in una cartella i file dei brani mancanti `ids` (non cambia nulla: l'interfaccia mostra l'anteprima).
+#[tauri::command]
+async fn lib_relink_scan(lib: State<'_, Arc<Library>>, folder: String, ids: Vec<i64>) -> Result<RelinkScan, String> {
+    let l = lib.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let missing: Vec<library::MissingTrack> = l.missing_tracks().into_iter().filter(|m| ids.contains(&m.id)).collect();
+        let (found, left) = l.relink_scan(&folder, &missing);
+        RelinkScan { found, left }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Applica i ricollegamenti scelti (id del brano, nuovo percorso). Anche le copertine scaricate seguono il file.
+#[tauri::command]
+fn lib_relink_apply(st: State<'_, App>, lib: State<'_, Arc<Library>>, pairs: Vec<(i64, String)>) -> usize {
+    let done = lib.relink_apply(&pairs);
+    for (old, new) in &done {
+        let (a, b) = (covers::cache_file(&st.dir, old), covers::cache_file(&st.dir, new));
+        if a.exists() && !b.exists() {
+            let _ = std::fs::rename(a, b);
+        }
+    }
+    done.len()
+}
+
+/// Gruppi di doppioni (stesso titolo e artista, durata simile).
+#[tauri::command]
+async fn lib_duplicates(lib: State<'_, Arc<Library>>) -> Result<Vec<Vec<library::DupTrack>>, String> {
+    let l = lib.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || l.duplicates()).await.map_err(|e| e.to_string())
+}
+
+/// Unisce i doppioni in un solo brano (le playlist passano a quello tenuto; i file restano sul disco).
+#[tauri::command]
+fn lib_merge(lib: State<'_, Arc<Library>>, keep: i64, remove: Vec<i64>) -> usize {
+    lib.merge_tracks(keep, &remove)
+}
+
+/// Toglie brani dalla libreria e dalle playlist (i file restano sul disco).
+#[tauri::command]
+fn lib_forget(lib: State<'_, Arc<Library>>, ids: Vec<i64>) -> usize {
+    lib.forget_tracks(&ids)
+}
+
 // ---------------------------------------------------------------- esplora risorse
 
 #[derive(Serialize)]
@@ -1790,7 +1989,10 @@ pub fn run() {
             // se le impostazioni salvate non funzionano piu' (dispositivo scollegato) usa quelle predefinite
             let aud = audio::Audio::start(&saved).or_else(|_| audio::Audio::start(&audio::Settings::default()))?;
             let mixer = aud.mixer.clone();
-            app.manage(App { mixer, audio: aud, dir: dir.clone() });
+            // Ableton Link: spento finche' l'utente non lo accende
+            let link_shared = link::LinkShared::new();
+            mixer.lock().link = Some(link::LinkAudio::new(link_shared.clone()));
+            app.manage(App { mixer, audio: aud, dir: dir.clone(), link: link_shared });
             // batteria: ricarica il kit salvato e apre l'ingresso MIDI
             {
                 let st = app.state::<App>();
@@ -1845,7 +2047,7 @@ pub fn run() {
             playlist_add, playlist_remove, playlist_move, audio_info, audio_set, startup_files, grid_cmd,
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
-            stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, cover_fetch, cover_candidates, cover_set, cover_remove,
+            stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
             drum_load, drum_cmd, drum_save, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])

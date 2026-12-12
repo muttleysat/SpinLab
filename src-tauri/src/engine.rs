@@ -1479,6 +1479,8 @@ pub struct Mixer {
     /// deck guida del sync: gli altri deck con SYNC acceso inseguono il suo tempo e la sua fase
     pub leader: Option<usize>,
     leader_prev_phase: Option<f64>,
+    /// Ableton Link (se presente): riferimento di tempo e fase al posto del deck guida, oppure destinazione del suo tempo
+    pub link: Option<crate::link::LinkAudio>,
     /// cuffie: volume, mix fra preascolto (0) e master (1), e bus verso l'uscita cuffie
     pub hp_vol: f32,
     pub hp_mix: f32,
@@ -1517,6 +1519,7 @@ impl Mixer {
             auto_gain: true,
             leader: None,
             leader_prev_phase: None,
+            link: None,
             hp_vol: 0.8,
             hp_mix: 0.0,
             cue_mix: 0.5,
@@ -1548,6 +1551,9 @@ impl Mixer {
         let block_secs = out.len() as f64 / 2.0 / self.sr.max(1) as f64;
         for d in self.decks.iter_mut() {
             d.step_tempo_ramp(block_secs);
+        }
+        if let Some(l) = self.link.as_mut() {
+            l.latency_s = block_secs;
         }
         self.update_sync();
         out.iter_mut().for_each(|v| *v = 0.0);
@@ -1753,6 +1759,21 @@ impl Mixer {
         pick
     }
 
+    /// Porta la battuta di Link in fase con quella del deck guida (comando esplicito: sposta la linea del tempo di tutta la sessione).
+    pub fn link_align_to_leader(&mut self) -> bool {
+        let Some(m) = self.leader.filter(|&l| self.decks[l].playing && self.decks[l].track.is_some()) else { return false };
+        let Some((bpm, bar)) = self.deck_reference(m) else { return false };
+        let Some(l) = self.link.as_mut() else { return false };
+        l.push_tempo(bpm);
+        l.force_bar_phase(bar);
+        true
+    }
+
+    /// tempo e posizione nella battuta del deck guida, se ce n'e' uno in riproduzione (per l'interfaccia di Link)
+    pub fn leader_bpm(&self) -> Option<f64> {
+        self.leader.filter(|&l| self.decks[l].playing && self.decks[l].track.is_some()).map(|l| self.decks[l].bpm_now()).filter(|b| *b > 0.0)
+    }
+
     pub fn is_follower(&self, deck: usize) -> bool {
         deck < NUM_DECKS && self.decks[deck].sync && self.leader != Some(deck)
     }
@@ -1762,15 +1783,25 @@ impl Mixer {
     /// piccola variazione di velocita' proporzionale all'errore, senza salti udibili. Quando un deck parte
     /// (o viene caricato e fatto partire) si allinea subito al battito della guida.
     fn update_sync(&mut self) {
+        // con Ableton Link in modo SEGUI il riferimento e' la linea del tempo di Link: nessun deck e' la guida, tutti quelli con SYNC la inseguono
+        let link_ref = self.link.as_mut().filter(|l| l.follow()).and_then(|l| l.reference());
         let playing_leader = self.pick_leader();
-        let Some(m) = playing_leader.or(self.leader) else {
-            for d in self.decks.iter_mut() { d.sync_prev_playing = d.playing; if d.armed { d.armed = false; d.playing = true; d.sync_prev_playing = true; } }
-            self.leader_prev_phase = None;
-            return;
-        };
-        let (mbpm, mph, mplay) = {
+        // in modo GUIDA il tempo del deck guida in riproduzione viene pubblicato su Link
+        if let (Some(m), Some(l)) = (playing_leader, self.link.as_mut()) {
+            if l.lead() {
+                l.push_tempo(self.decks[m].bpm_now());
+            }
+        }
+        let (m, mbpm, mph, mplay) = if let Some((bpm, ph)) = link_ref {
+            (usize::MAX, bpm, Some(ph), true)
+        } else {
+            let Some(m) = playing_leader.or(self.leader) else {
+                for d in self.decks.iter_mut() { d.sync_prev_playing = d.playing; if d.armed { d.armed = false; d.playing = true; d.sync_prev_playing = true; } }
+                self.leader_prev_phase = None;
+                return;
+            };
             let md = &self.decks[m];
-            (md.bpm_now(), md.track.as_ref().and_then(|t| t.beat_phase(md.pos_sec())), md.playing)
+            (m, md.bpm_now(), md.track.as_ref().and_then(|t| t.beat_phase(md.pos_sec())), md.playing)
         };
         // il battito della guida e' appena scattato? (la fase e' tornata verso 0)
         let beat_wrapped = match (mph, self.leader_prev_phase) { (Some(p), Some(q)) => p < q - 0.5, _ => false };
@@ -1846,6 +1877,10 @@ impl Mixer {
         if deck >= NUM_DECKS { return; }
         self.decks[deck].tempo_ramp = None; // il sync prende il tempo della guida: il rientro non ha piu' senso
         self.decks[deck].sync = true;
+        if let Some((bpm, ph)) = self.link.as_mut().filter(|l| l.follow()).and_then(|l| l.reference()) {
+            self.decks[deck].sync_to(bpm, Some(ph));
+            return;
+        }
         let Some(m) = self.pick_leader() else { return };
         if m == deck { return; }
         let (bpm, phase) = {
@@ -2488,6 +2523,50 @@ mod tests {
         m.auto_gain = false;
         m.normalize_deck(1);
         assert_eq!(m.decks[1].norm_db, 0.0);
+    }
+
+    /// Ableton Link: in modo SEGUI un deck con SYNC prende il tempo della sessione; in modo GUIDA il tempo del deck guida passa a Link
+    /// (la fase non si prova qui: il test calcola l'audio piu' in fretta dell'orologio reale di Link)
+    #[test]
+    fn ableton_link_follow_and_lead_tempo() {
+        use crate::link::{LinkAudio, LinkShared, MODE_FOLLOW, MODE_LEAD};
+        use std::sync::atomic::Ordering::Relaxed;
+        let sr = 44100;
+        let mk = |bpm: f64| {
+            let mut t = Arc::try_unwrap(sine_track(sr, 120.0, 440.0)).ok().unwrap();
+            let iv = 60.0 / bpm;
+            t.beats = (0..(110.0 / iv) as usize).map(|i| i as f64 * iv).collect();
+            t.bpm = bpm;
+            Arc::new(t)
+        };
+        let link = LinkShared::new();
+        let mut m = Mixer::new(sr);
+        m.link = Some(LinkAudio::new(link.clone()));
+        m.decks[0].load(mk(100.0));
+        m.decks[1].load(mk(120.0));
+        // SEGUI: la sessione e' a 130 BPM, il deck 1 (SYNC) la raggiunge
+        link.mode.store(MODE_FOLLOW, Relaxed);
+        link.enable(true);
+        link.set_tempo(130.0);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        m.sync(1);
+        let mut buf = vec![0f32; 1024];
+        assert!((m.decks[1].bpm_now() - 130.0).abs() < 0.3, "accendendo il SYNC segue Link: {} (sessione {})", m.decks[1].bpm_now(), link.tempo());
+        // GUIDA: il deck 0 suona a 100 BPM e passa il suo tempo a Link
+        link.mode.store(MODE_LEAD, Relaxed);
+        m.decks[1].playing = false;
+        m.decks[1].sync = false;
+        m.leader = None;
+        m.decks[0].playing = true;
+        for _ in 0..50 { m.render(&mut buf); }
+        let mut t = 0.0;
+        for _ in 0..40 {
+            t = link.tempo();
+            if (t - 100.0).abs() < 0.5 { break; }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!((t - 100.0).abs() < 0.5, "Link deve avere il tempo del deck guida: {t}");
+        link.enable(false);
     }
 
     /// il SYNC resta acceso su entrambi i deck, anche dopo aver caricato un altro brano

@@ -74,7 +74,7 @@
     <button id="sideBar" type="button" aria-expanded="false"><span class="sb-k">ESPLORA</span><span id="sideCur">Scegli una cartella o una playlist</span><span class="sb-ar" aria-hidden="true">▾</span></button>
     <div class="side-title">ESPLORA</div>
     <div id="tree" data-noi18n></div>
-    <div class="side-title">PLAYLIST <button id="newPl" title="Nuova playlist">+</button></div>
+    <div class="side-title">PLAYLIST <button id="newPl" title="Nuova playlist">+</button> <button id="newSmart" title="Nuova playlist intelligente: si riempie da sola in base a filtri (genere, BPM, tonalità, valutazione, data)">✦</button></div>
     <div id="plList" data-noi18n></div>
     <div id="scanStatus"></div>
     <button id="sideGo" type="button">MOSTRA I BRANI ›</button>
@@ -88,6 +88,7 @@
       <span id="resCount"></span>
       <span id="hmRef" data-noi18n hidden></span><button id="hmBtn" class="ico hmbtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><b>ARMONICI</b></button>
       <button id="brUp" class="ico" title="Brano precedente (freccia su)">&#9650;</button><button id="brDown" class="ico" title="Brano successivo (freccia giù). Invio: carica sul deck in uso">&#9660;</button>
+      <button id="maintBtn" class="ico" title="Manutenzione della libreria: file mancanti (ricollega da una cartella) e doppioni">&#128295;</button>
       <button id="inspBtn" class="ico" title="Tag e informazioni del brano selezionato"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <div class="tablewrap">
@@ -119,7 +120,7 @@
 
   <aside id="rpanel">
     <nav class="ptabs">
-      <button data-pn="automix">AUTOMIX</button><button data-pn="sampler">SAMPLER</button><button data-pn="drums">DRUMS</button><button data-pn="history">STORICO</button><button data-pn="stems" class="on">STEMS</button>
+      <button data-pn="automix">AUTOMIX</button><button data-pn="sampler">SAMPLER</button><button data-pn="drums">DRUMS</button><button data-pn="stems" class="on">STEMS</button><button data-pn="history">STORICO</button>
     </nav>
     <div class="tgtrow"><span>DECK</span><div id="tgt"></div><span class="stm" id="stemStatus"></span></div>
 
@@ -371,6 +372,7 @@ SOFTWARE.</pre></details>
 <script src="overlap.js"></script>
 <script src="history.js"></script>
 <script src="harmonic.js"></script>
+<script src="link.js"></script>
 <script src="automix.js"></script>
 <script src="cockpit.js"></script>
 <script src="mobile.js"></script>
