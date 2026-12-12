@@ -2,6 +2,31 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## Non rilasciato
+
+### Libreria
+- **Playlist intelligenti (✦)** riempite da filtri (testo, genere, tag, BPM, tonalità e tonalità compatibili Camelot, valutazione, data di aggiunta, anno) con conteggio in tempo reale.
+- **Copertine online**: ricerca per titolo e artista (iTunes, Deezer, foto dell'artista) su uno o più brani, scelta tra le alternative, rimozione di quella scaricata.
+- **Manutenzione della libreria (🔧)**: ricollega i file mancanti mantenendo analisi, griglie, sezioni e cue; trova e unisce i doppioni. I file sul disco non si cancellano mai.
+- Scheda **ARMONICI** (suggerimenti in tre fasce Camelot, tempo ±6%) e scheda **STORICO** (tracklist della serata, esporta TXT/CSV).
+- Ctrl+A seleziona tutti i brani; «Rimuovi dalla playlist» è la prima voce del menu del brano; non appare più il menu nativo del browser.
+- I colori Camelot e la barra di analisi non cambiano più con la palette.
+- Analisi più veloce: più brani in parallelo e più thread per la rete dei battiti.
+
+### Deck
+- **Gli hot cue ora si salvano per brano, con nome e colore** (tasto destro su un pad).
+- Striscia **PARALLEL** con le due forme d'onda, anche sui monitor ultrawide.
+
+### Diretta, controller e layout
+- **Diretta live** dell'uscita master in RTMP/RTMPS (Mixcloud, YouTube, Twitch, Facebook, server locale), pannello DIRETTA e indicatore LIVE, riconnessione automatica.
+- **Layout senza jogwheel** (pad, striscia stem per deck, scheda FX, sezioni ZOLTHAR al posto dei pad), anche nella skin Retro.
+- **Effetti**: terzo parametro (pre-delay del reverb, profondità del flanger, range del phaser) e filtro sul solo suono dell'effetto.
+- **Profili dei controller**: 87 mappature convertite da Mixxx, elenco nelle impostazioni MIDI e finestra al collegamento di un controller noto.
+- **Loop agganciato ai kick** con QUANTIZE.
+
+### Sincronia
+- **Ableton Link**: pulsante LINK con segui/guida, allinea e sfasamento.
+
 ## 0.4.0 — 11 dicembre 2026
 
 ### Struttura del brano

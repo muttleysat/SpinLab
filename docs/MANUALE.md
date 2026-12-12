@@ -17,6 +17,8 @@ All'avvio compare la schermata di SpinLab con una barra di avanzamento: sparisce
 3. **Aggiungi la musica.** Nella colonna **ESPLORA** a sinistra scegli una cartella: i brani compaiono nella tabella. Vengono analizzati (BPM, tonalità, griglia dei battiti) in sottofondo.
 4. **Carica un brano.** Seleziona un brano e premi **LOAD** nella sua riga, oppure trascinalo su un deck.
 
+**Su Mac.** L'installer contiene già tutto (modello degli stem, modelli dei battiti, FFmpeg e l'encoder MP3): la registrazione in MP3 funziona senza installare altro. Al primo avvio macOS può non aprire l'app: vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**.
+
 ---
 
 ## La schermata
@@ -40,6 +42,13 @@ La grafica si adatta alla finestra: se la riduci molto, si rimpicciolisce in blo
 | Z X C V · A S D F · Q W E R · 1 2 3 4 | Pad della batteria (con la scheda DRUMS aperta) |
 | Maiusc + clic su un pad della batteria | Colpo più leggero |
 
+### Waveform verticali e in parallelo
+
+Due pulsanti in alto cambiano la disposizione delle forme d'onda:
+
+- **VERT** affianca le waveform in verticale fra i fader del volume (comodo per lo scratch).
+- **PARALLEL** (accanto a VERT) apre una **striscia a tutta larghezza** sopra i deck con la waveform del deck 1 in alto e quella del deck 2 in basso, **con la stessa scala di tempo**: per il beatmatch basta confrontare in verticale i colpi dei due brani. Funziona anche sui monitor ultrawide.
+
 ---
 
 ## Libreria e playlist
@@ -52,7 +61,13 @@ La grafica si adatta alla finestra: se la riduci molto, si rimpicciolisce in blo
 - **Doppio clic su un brano** lo carica sul primo deck libero.
 - **Larghezza delle colonne.** Trascina il bordo sinistro dell'elenco dei brani per allargare o stringere la colonna di cartelle e playlist, e quello destro per il pannello di destra (AUTOMIX, SAMPLER, DRUMS, STEMS). L'elenco prende lo spazio che resta, senza scendere sotto una larghezza minima. Le misure si ricordano; un doppio clic sul bordo torna a quelle iniziali.
 - **Vista LIBRARY.** Con **LIBRARY** nella barra in alto la libreria prende più spazio. Nel pannello di destra le sezioni (stem, sampler, drum, automix) restano della loro misura e sotto compare il **riquadro del brano selezionato**: copertina, titolo, artista, BPM, tonalità, durata, album, genere, tag, valutazione, se è analizzato, formato, commento e percorso del file. Con più brani selezionati ne indica il numero.
-- **Tasto destro su un brano.** Carica sul deck 1 o 2, aggiungi a una playlist (esistente o nuova con la selezione), analizza (BPM, tonalità, griglia), crea o elimina gli stem preparati, rimuovi dalla playlist (se ne hai una aperta).
+- **Tasto destro su un brano.** Carica sul deck 1 o 2, aggiungi a una playlist (esistente o nuova con la selezione), **Modifica tag e informazioni…**, analizza (BPM, tonalità, griglia), crea o elimina gli stem preparati, rimuovi dalla playlist (se ne hai una aperta), cerca la copertina online, ricollega i file mancanti.
+- **Seleziona tutto.** **Ctrl + A** seleziona tutti i brani dell'elenco.
+- **Playlist intelligenti ✦.** Il pulsante **✦** accanto a **+** crea una playlist che si riempie da sola secondo dei filtri: testo, genere, tag, intervallo di BPM, tonalità (anche «compatibili» secondo Camelot), valutazione minima, aggiunti negli ultimi N giorni, intervallo di anni. Il numero di brani si aggiorna mentre cambi i filtri. Tasto destro: modifica i filtri, rinomina, duplica, elimina. Cercano tra i brani già in libreria (in una playlist o in una cartella aperta).
+- **Copertine online.** Tasto destro su uno o più brani → **Cerca la copertina online** (iTunes, poi Deezer, poi la foto dell'artista); con **Scegli tra altre copertine…** vedi le alternative, con **Rimuovi la copertina scaricata** torni a quella del file. Le copertine scaricate si conservano e non toccano i file audio.
+- **Manutenzione della libreria 🔧.** Il pulsante 🔧 vicino alla ricerca apre due schede. **FILE MANCANTI**: i brani spostati o rinominati sono in grigio con ⚠ nell'elenco; SpinLab li cerca per nome nella cartella che indichi e, se li trova, li ricollega portandosi dietro analisi, griglie, sezioni e hot cue. **DOPPIONI**: raggruppa i brani con stesso titolo, artista e durata quasi uguale; puoi unirli (si tiene un solo brano con i dati di entrambi) o toglierli dalla libreria. I file sul disco non vengono mai cancellati.
+- **ARMONICI.** Con un brano sul deck, la scheda **ARMONICI** propone i brani della libreria che stanno bene dopo: tre fasce per tonalità Camelot (stessa tonalità, vicine, più lontane ma mescolabili) e un tempo entro ±6% da quello del deck.
+- **STORICO.** La scheda **STORICO**, dopo STEMS, elenca i brani suonati nella serata con l'ora. **Nuova serata** azzera l'elenco; si esporta in **TXT** o **CSV** (tracklist da pubblicare).
 
 ---
 
@@ -60,8 +75,8 @@ La grafica si adatta alla finestra: se la riduci molto, si rimpicciolisce in blo
 
 Ogni deck mostra due waveform: quella grande (zoom, scorre) e quella piccola (panoramica dell'intero brano), il piatto, i pulsanti e il fader del pitch.
 
-- **Il conto alla rovescia** in alto a destra (il tempo che manca alla fine) **lampeggia in rosso negli ultimi 20 secondi** del brano, per avvisare che sta per finire. Con «Riduci movimento» attivo nel sistema resta rosso fisso.
 - **Il piatto** si illumina secondo lo stato del deck: tenue senza brano, fermo in pausa, con la luce che corre insieme al disco mentre suona, più acceso durante lo scratch e color ambra quando tieni premuto CUE mentre il brano suona. Nella skin Dark Club il braccio del giradischi appoggia la puntina sul disco quando carichi un brano e avanza verso il centro mentre il brano procede.
+- **Il conto alla rovescia** in alto a destra (il tempo che manca alla fine) **lampeggia in rosso negli ultimi 20 secondi** del brano, per avvisare che sta per finire. Con «Riduci movimento» attivo nel sistema resta rosso fisso.
 
 ### Trasporto
 
@@ -93,7 +108,7 @@ Il pulsante sopra i pad cambia la loro funzione:
 
 | Modalità | Cosa fanno i pad |
 |---|---|
-| **HOT CUE 1–8** | Otto pad su due file. Un clic salva il punto o ci salta. Maiusc + clic, oppure tasto destro, lo cancella. Un hot cue vuoto è spento; uno memorizzato si accende del suo colore e fa un breve lampo quando lo richiami. |
+| **HOT CUE 1–8** | Otto pad su due file. Un clic salva il punto o ci salta. Maiusc + clic lo cancella. **Tasto destro** su un hot cue memorizzato apre il menu: **Nome…** (il nome compare sul pad e sulla forma d'onda), uno dei 9 colori o un colore a scelta, ritorno al colore del tema, elimina. Gli hot cue, con nome e colore, si salvano per brano. Un hot cue vuoto è spento; uno memorizzato si accende del suo colore e fa un breve lampo quando lo richiami. |
 | **BEAT JUMP** | Salta di −2, −1, +1, +2 volte la misura scelta con ‹ ›. |
 | **LOOP ROLL** | Ripete un tratto finché tieni premuto. I pad fanno 1×, 2×, 4× e 8× la lunghezza base (da 1/16 a 1 battito, con ‹ ›). |
 | **FRENO · SPIN · REV · SLIP** | **BRAKE**: il disco si ferma finché tieni premuto. **SPIN**: spinback. **REV**: reverse finché premi. **SLIP**: acceso/spento. |
@@ -106,6 +121,23 @@ Nelle modalità diverse dagli hot cue si usano i primi quattro pad.
 
 - **‹ ›** dimezza e raddoppia il loop, il numero al centro lo accende o spegne.
 - **IN** e **OUT** impostano inizio e fine; OUT lo attiva.
+
+---
+
+## Le sezioni del brano
+
+SpinLab divide ogni brano in **sezioni** (intro, verse, pre-chorus, chorus, bridge, build, drop, breakdown, outro…). Le trova da solo dalla griglia dei battiti e dai livelli di bassi, medi e alti della forma d'onda (metodo di openDJ, GPL 2.0 o successiva) e dà a ognuna un'**energia da 1 a 10**. Se il risultato non ti convince lo correggi.
+
+- **Sulla forma d'onda e sulla panoramica.** La waveform grande e la panoramica prendono il **colore di ogni sezione**; sulla grande il nome sta su una piccola bandierina in basso, che resta a sinistra mentre la sezione scorre. Un clic sulla fascia delle sezioni (la metà inferiore della panoramica) porta all'inizio di quella sezione.
+- **Marker.** Ogni sezione è delimitata da un marker: **trascinalo** con il mouse sulla waveform o sulla panoramica. Si aggancia alle battute; con **Maiusc** al singolo battito.
+- **Tasto destro** sulla fascia, sul marker o su un riquadro: **Rinomina**, **Tipo** (12 tipi, ognuno con un colore), **Colore…** (un colore qualsiasi; *Torna al colore del tipo* lo annulla), **Nuovo marker qui**, **Sposta l'inizio di questa sezione sulla testina**, **Elimina il marker d'inizio** (la sezione si unisce alla precedente), **Ripristina le sezioni dell'analisi automatica**. Anche un doppio clic sulla fascia rinomina.
+- **Le correzioni si salvano per brano** e l'analisi automatica non le tocca più.
+
+**Modalità pad SEZIONI (ZOLTHAR).** Nel selettore dei pad, **SEZIONI** (nel layout senza jogwheel la scheda **ZOLTHAR**) mostra un box di riquadri sottili e semitrasparenti, 4 × 2, uno per sezione, col nome e il colore. **Clic** = salta all'inizio della sezione, **doppio clic** = rinomina, **tasto destro** = il menu qui sopra. Con più di 8 sezioni le pagine si cambiano con ‹ › (**BANK A, B…**). In basso: **+ MARKER** (aggiunge un marker dove si trova la testina), **VISTA AMPIA** (la waveform mostra circa 90 secondi, così si vedono più confini; niente battiti singoli, solo una battuta ogni 4 o 8) e **RIPRISTINA**. La sezione in cui ti trovi è evidenziata.
+
+**Dal controller.** Nella finestra MIDI trovi **Sezione 1…8**, **Sezione successiva** e **precedente**. Con l'opzione **LED a colori** il LED del pad del controller prende il colore della sezione.
+
+**Loop agganciato ai kick.** Con **QUANTIZE** acceso, inizio e fine di un loop si agganciano all'attacco del **kick più vicino** (entro 40 ms) con la stessa fase, così quando il loop riparte non si sente un secondo kick sovrapposto.
 
 ---
 
@@ -127,6 +159,8 @@ Il pannello **FX** lavora sul deck scelto con i pulsanti **DECK** (1 / 2) sopra 
 - **Effetti sul brano:** BEAT JUMP, BRAKE, SPINBACK, REVERSE. Agiscono sul disco e non sul segnale.
 - **TIME** e **FEEL** (dritto, terzina, puntato) fissano il passo degli effetti a tempo.
 - **I tre pomelli** cambiano nome a seconda dell'effetto. Per esempio nell'echo sono **TONE**, **FEEDBACK** e **MIX**.
+- **Quarto pomello (terzo parametro).** Sotto i tre, un quarto pomello cambia nome con l'effetto: il **PRE-DELAY** del reverb (ritardo prima della coda, 0–120 ms), la **PROFONDITÀ** del flanger, l'estensione (**RANGE**) del phaser e dello sweep. Al centro vale come prima. Nel reverb **DAMP** scurisce la coda.
+- **FILTER sull'effetto.** Il pomello **FILTER** è un filtro che agisce **solo sul suono dell'effetto**, senza toccare il brano: a sinistra passa-basso (l'effetto si scurisce), a destra passa-alto, al centro neutro.
 - Il pulsante accanto al nome dell'effetto lo accende. Per freno e reverse, tenendo premuto più di 0,35 secondi l'effetto dura quanto la pressione.
 
 ---
@@ -145,6 +179,14 @@ In **Impostazioni → STEM** scegli la modalità: **Automatico** (in base alla v
 **Preparare gli stem.** Tasto destro su un brano (anche più brani) o su una playlist → **Crea stem**. Si salvano in una cartella `stems` accanto ai brani, compressi senza perdita di qualità (circa il 45% della dimensione originale). **Elimina gli stem preparati** li cancella.
 
 Il modello di separazione è uno solo e viene scaricato da internet al primo uso (circa 460 MB). In «Solo stem preparati», un brano senza stem mostra un avviso che invita a prepararli.
+
+### La waveform degli stem
+
+Appena gli stem esistono (salvati, oppure in separazione in tempo reale) la waveform li mostra **da sola**: la solita forma con i **quattro stem sovrapposti**, ognuno col suo colore. Se silenzi un stem con **M** o lo isoli con **S**, il suo strato sparisce o resta da solo. Le parti non ancora separate sono grigie e si riempiono man mano che sono pronte. I picchi si salvano accanto agli stem in un file piccolo, quindi la waveform compare subito.
+
+**Colori degli stem.** In **Impostazioni → INTERFACCIA → Colori degli stem** scegli tra cinque palette: **Pastello** (predefinita), **Tramonto**, **Oceano**, **Terra** e **Vivace** (l'originale). Valgono per la waveform e per il pannello STEMS (icona, nome, ghiera della manopola, pulsanti M e S). Nel layout senza jogwheel ogni deck ha anche una **striscia stem** con volume, muto e solo, che lavora sul suo deck indipendentemente da quello scelto nel pannello STEMS.
+
+**La separazione si adatta al computer.** La parte di brano che sta per essere ascoltata gira sempre a piena velocità; il resto rallenta solo con il portatile a batteria o quando un Mac si scalda (pressione termica di macOS). Su Apple Silicon si usano solo i core prestazionali. I computer veloci e le GPU non vengono rallentati. Fra un'operazione e l'altra la separazione non consuma processore e, sui PC con molti core, usa meno thread per lasciare spazio all'interfaccia e all'audio.
 
 ---
 
@@ -348,12 +390,22 @@ Tutto si sceglie in **Impostazioni → INTERFACCIA** e si applica subito; la sce
 | **Dark Club** (predefinita) | Grafite e alluminio con luci viola, piatto con bordo forato e braccio del giradischi. |
 | **Industrial** | Metallo scuro, lamiera forata e mandorlata, luci ambra; piatto motorizzato con l'anello di luce ambra. |
 | **Retro Hardware** | Alluminio spazzolato, tasti color crema, accenti rossi; un tasto attivo resta premuto e la sua scritta si illumina. |
-
-Nelle skin Industrial e Retro il piatto gira come un piatto a motore: l'anello esterno, le viti e il mozzo girano alla velocità reale, mentre i riflessi del metallo restano fermi.
+| **Neon Sunset** | Notte anni '80: neon rosa e ciano, tramonto con le palme nella barra in alto, piatti con una luce neon multicolore che scorre, manopole cromate con un anello di luce che segue il valore, hot cue colorati. |
 
 ### Colore del tema
 
 Ogni skin ha il suo colore (viola, ambra o rosso), che vale per luci, manopole, piatti, forme d'onda e hot cue. Per cambiarlo scegli la tinta sulla **barra colorata** e la sfumatura nel **quadrato** sopra (come in Photoshop), oppure scrivi il codice esadecimale. Sotto vedi un'**anteprima reale** dell'interfaccia che cambia mentre scegli. **↺ Ripristina colore predefinito** torna al colore della skin. PLAY verde, CUE ambra e i meter verde-giallo-rosso restano fissi perché hanno un significato.
+
+### Altre opzioni dell'interfaccia
+
+In **Impostazioni → INTERFACCIA**:
+
+- **Lingua**: Automatica (quella del sistema), Italiano o English; cambia subito.
+- **Colori degli stem**: la palette di voce, batteria, basso e strumenti (vedi [Stem](#stem)).
+- **Senza jogwheel (pad al posto del piatto)**: toglie il piatto e il braccio. Al loro posto stanno i **pad** con le schede **HOT CUE · ZOLTHAR · BEAT JUMP · LOOP ROLL · FRENO / REV**, il loop, **CUE e PLAY impilati**, i tasti rotondi (ANCHOR, GRID, QUANT, PFL), una **striscia stem** per deck con volume, muto e solo, una **scheda FX** dedicata, i pad del sampler quadrati e una colonna del mixer più stretta. **ZOLTHAR** (le sezioni del brano) prende il posto dei pad. Spenta l'opzione, tornano il piatto e il braccio.
+- **Carattere.** Tutta l'interfaccia, i menu e i testi disegnati sulle waveform usano **Rajdhani**, incluso nel programma (licenza SIL Open Font): stesso aspetto su ogni computer, senza scaricare nulla.
+
+Nelle skin il piatto, quando c'è, **si muove in modo fluido**: la posizione mostrata non torna mai indietro durante la riproduzione. Il braccio del giradischi della skin Dark Club sta sempre accanto al piatto.
 
 ### Monitor ultrawide
 
@@ -364,6 +416,36 @@ Quando la finestra è almeno 2,4 volte più larga che alta (per esempio un monit
 - **a destra** cartelle, playlist ed elenco dei brani a tutta altezza.
 
 In questa disposizione la libreria è sempre aperta, quindi la vista LIBRARY non serve. Se stringi la finestra torna la disposizione normale. Sui monitor tradizionali non cambia nulla.
+
+---
+
+## Ableton Link
+
+**LINK** (accanto a PARALLEL, in alto) sincronizza il tempo e il battito con altri programmi e dispositivi sulla stessa rete che usano Ableton Link (Ableton Live, djay, app per iPad, drum machine…). Si apre un pannello con:
+
+- l'interruttore e il numero di dispositivi collegati;
+- il tempo condiviso e quattro indicatori di battito;
+- **SEGUI**: i deck con SYNC acceso seguono il tempo e il battito della rete; **GUIDA**: SpinLab comanda e gli altri seguono il tuo tempo;
+- **ALLINEA**: porta subito i deck in fase con la rete;
+- **sfasamento (ms)**: per compensare la latenza della tua scheda audio.
+
+La fase è allineata al battito, non alla battuta. Al primo uso Windows può chiedere il permesso del firewall: consentilo per le reti private. Le impostazioni si ricordano.
+
+## Diretta live
+
+SpinLab può trasmettere l'**uscita master** (tutto quello che senti nelle casse) in diretta a un server **RTMP o RTMPS**: Mixcloud Live, YouTube, Twitch, Facebook o un server qualsiasi. Il lavoro lo fa FFmpeg, già incluso nel programma. Si può registrare nello stesso momento.
+
+**Impostazioni → DIRETTA**:
+
+1. **Servizio**: Mixcloud Live, YouTube Live, Twitch, Facebook Live, **Server locale (prova)** o **Altro server RTMP**. L'indirizzo si compila da solo; sotto compare un promemoria su dove trovare la chiave.
+2. **Chiave della diretta**: la dà il servizio. Si vede solo se spunti **Mostra la chiave** e resta salvata **solo su questo computer**. Col server locale si può scrivere una chiave qualsiasi.
+3. **Qualità dell'audio**: 128, 192, 256 o 320 kbps.
+4. **Video**: **Immagine fissa** (serve a Twitch, YouTube e Facebook, che vogliono un video; si sceglie un'immagine con **Scegli…**, se la lasci vuota è uno sfondo scuro 1280×720) oppure **Solo audio**.
+5. **AVVIA LA DIRETTA**. La connessione può richiedere qualche secondo.
+
+Accanto a REC, in alto, c'è l'indicatore **LIVE** con il tempo trascorso: un clic avvia la diretta con le ultime impostazioni; a diretta in corso un clic chiede conferma e la ferma. Nel pannello vedi lo stato (Connessione in corso, In diretta, Connessione persa: riprovo…, Errore), i kbps, la velocità, i tentativi di riconnessione e gli eventuali blocchi audio scartati. **Se la connessione cade SpinLab riprova da solo.**
+
+Per provare senza account avvia un server RTMP sul computer (per esempio MediaMTX) e usa «Server locale». **Diritti musicali:** dipendono dal servizio. Mixcloud ha le licenze per i set dei DJ e richiede un abbonamento Pro; YouTube, Twitch e Facebook possono silenziare o interrompere la diretta con musica protetta (Twitch ha un programma DJ con un catalogo di brani).
 
 ---
 
@@ -411,6 +493,10 @@ Non si possono cambiare le impostazioni audio mentre si registra.
 ## Controller MIDI
 
 SpinLab funziona con qualsiasi controller MIDI. Le funzioni si assegnano nel pannello **SETTINGS → CONTROLLER MIDI** con il MIDI learn. La mappatura si salva da sola e si esporta e importa come testo.
+
+### Profili dei controller
+
+SpinLab include **87 profili** già pronti per i controller più diffusi (derivano dalle mappature di Mixxx, GPL). Quando colleghi un controller noto, all'avvio o dopo, compare una **finestra** con il nome, l'immagine (o un disegno generico del tipo di controller) e lo stato (**Collegato** con il nome della porta, oppure **Non collegato**). **Applica la mappatura** carica il profilo al posto di quella attuale; **Non mostrare più per questo controller** la silenzia; **Chiudi** la chiude. Dal pannello MIDI, in alto, il menu **Profilo del controller** con **Applica** fa lo stesso a mano.
 
 ### Il pannello
 
@@ -479,6 +565,8 @@ Gli scatti dell'encoder hanno un'accelerazione e una piccola rampa per non senti
 ### LED
 
 Scegli la porta in **Uscita LED**. Ogni assegnazione di un tasto ha due valori (acceso e spento) che SpinLab manda al controller quando la funzione cambia stato. Funziona solo se il controller accetta messaggi di LED via MIDI.
+
+**LED a colori.** Con l'opzione attiva i LED dei pad del controller prendono il colore dell'hot cue o della sezione che controllano.
 
 ---
 

@@ -17,6 +17,8 @@ At startup the SpinLab screen appears with a progress bar: it disappears by itse
 3. **Add your music.** In the **ESPLORA** (browse) column on the left choose a folder: the tracks appear in the table. They are analysed (BPM, key, beatgrid) in the background.
 4. **Load a track.** Select a track and press **LOAD** in its row, or drag it onto a deck.
 
+**On Mac.** The installer already contains everything (stem model, beat models, FFmpeg and the MP3 encoder): MP3 recording works without installing anything else. On first launch macOS may refuse to open the app: go to **System Settings → Privacy & Security** and press **Open Anyway**.
+
 ---
 
 ## The screen
@@ -40,6 +42,13 @@ The graphics adapt to the window: if you make it much smaller, everything shrink
 | Z X C V · A S D F · Q W E R · 1 2 3 4 | Drum pads (with the DRUMS tab open) |
 | Shift + click on a drum pad | Softer hit |
 
+### Vertical and parallel waveforms
+
+Two buttons at the top change how the waveforms are laid out:
+
+- **VERT** puts the waveforms side by side vertically between the volume faders (handy for scratching).
+- **PARALLEL** (next to VERT) opens a **full-width strip** above the decks with deck 1's waveform on top and deck 2's below, **on the same time scale**: to beatmatch, just compare the hits of the two tracks vertically. It also works on ultrawide monitors.
+
 ---
 
 ## Library and playlists
@@ -52,7 +61,13 @@ The graphics adapt to the window: if you make it much smaller, everything shrink
 - **Double click on a track** loads it on the first free deck.
 - **Column widths.** Drag the left edge of the track list to widen or narrow the folders and playlists column, and the right edge for the right panel (AUTOMIX, SAMPLER, DRUMS, STEMS). The list takes the space that is left, without going below a minimum width. The sizes are remembered; a double click on the edge goes back to the default ones.
 - **LIBRARY view.** With **LIBRARY** in the top bar the library takes more space. In the right panel the sections (stems, sampler, drums, automix) keep their size and below them appears the **selected track panel**: cover, title, artist, BPM, key, duration, album, genre, tags, rating, whether it is analysed, format, comment and file path. With several tracks selected it shows how many.
-- **Right click on a track.** Load on deck 1 or 2, add to a playlist (existing, or a new one with the selection), analyse (BPM, key, grid), create or delete the prepared stems, remove from the playlist (if one is open).
+- **Right click on a track.** Load on deck 1 or 2, add to a playlist (existing, or a new one with the selection), **Edit tags and info…**, analyse (BPM, key, grid), create or delete the prepared stems, remove from the playlist (if one is open), search the cover online, relink missing files.
+- **Select all.** **Ctrl + A** selects every track in the list.
+- **Smart playlists ✦.** The **✦** button next to **+** creates a playlist that fills itself from filters: text, genre, tags, BPM range, key (also «compatible» by Camelot), minimum rating, added in the last N days, year range. The track count updates as you change the filters. Right click: edit the filters, rename, duplicate, delete. They search the tracks already in the library (in a playlist or in a folder you opened).
+- **Online covers.** Right click on one or more tracks → **Cerca la copertina online** (iTunes, then Deezer, then the artist photo); **Scegli tra altre copertine…** shows the alternatives, **Rimuovi la copertina scaricata** goes back to the file's own. Downloaded covers are kept and never touch the audio files.
+- **Library maintenance 🔧.** The 🔧 button next to the search opens two tabs. **FILE MANCANTI** (missing files): moved or renamed tracks are greyed with ⚠ in the list; SpinLab looks for them by name in the folder you pick and relinks them, keeping analysis, grids, sections and hot cues. **DOPPIONI** (duplicates): groups tracks with the same title, artist and nearly the same length; you can merge them (one track is kept, with the data of both) or drop them from the library. Files on disk are never deleted.
+- **ARMONICI (harmonic).** With a track on a deck, the **ARMONICI** tab suggests library tracks that fit next: three Camelot bands (same key, neighbouring, further but mixable) and a tempo within ±6% of the deck's.
+- **STORICO (history).** The **STORICO** tab, after STEMS, lists the tracks played during the night with the time. **Nuova serata** (new night) clears the list; export it as **TXT** or **CSV** (a tracklist to publish).
 
 ---
 
@@ -60,8 +75,8 @@ The graphics adapt to the window: if you make it much smaller, everything shrink
 
 Each deck shows two waveforms: the large one (zoomed, scrolling) and the small one (overview of the whole track), the platter, the buttons and the pitch fader.
 
-- **The countdown** at the top right (the time left until the end) **flashes red in the last 20 seconds** of the track, to warn you that it is about to end. With «Reduce motion» turned on in the system it stays steady red.
 - **The platter** lights up according to the deck state: dim without a track, still when paused, with the light running along with the record while it plays, brighter while scratching and amber when you hold CUE while the track plays. In the Dark Club skin the tone arm puts the needle on the record when you load a track and moves towards the centre as the track goes on.
+- **The countdown** at the top right (the time left until the end) **flashes red in the last 20 seconds** of the track, to warn you that it is about to end. With «Reduce motion» turned on in the system it stays steady red.
 
 ### Transport
 
@@ -93,7 +108,7 @@ The button above the pads changes their function:
 
 | Mode | What the pads do |
 |---|---|
-| **HOT CUE 1–8** | Eight pads in two rows. A click stores the point or jumps to it. Shift + click, or right click, deletes it. An empty hot cue is unlit; a stored one lights up in its colour and flashes briefly when you recall it. |
+| **HOT CUE 1–8** | Eight pads in two rows. A click stores the point or jumps to it. Shift + click deletes it. **Right click** on a stored hot cue opens a menu: **Nome…** (rename; the name shows on the pad and on the waveform), one of 9 colours or a custom colour, back to the theme colour, delete. Hot cues, with name and colour, are saved per track. An empty hot cue is unlit; a stored one lights up in its colour and flashes briefly when you recall it. |
 | **BEAT JUMP** | Jumps by −2, −1, +1, +2 times the size chosen with ‹ ›. |
 | **LOOP ROLL** | Repeats a section while you hold it. The pads play 1×, 2×, 4× and 8× the base length (from 1/16 to 1 beat, with ‹ ›). |
 | **FRENO · SPIN · REV · SLIP** | **BRAKE**: the record stops while you hold it. **SPIN**: spinback. **REV**: reverse while held. **SLIP**: on/off. |
@@ -106,6 +121,23 @@ In the modes other than hot cues the first four pads are used.
 
 - **‹ ›** halves and doubles the loop, the number in the middle turns it on or off.
 - **IN** and **OUT** set start and end; OUT activates it.
+
+---
+
+## Track sections
+
+SpinLab splits every track into **sections** (intro, verse, pre-chorus, chorus, bridge, build, drop, breakdown, outro…). It finds them by itself from the beat grid and the bass, mid and high levels of the waveform (method from openDJ, GPL 2.0 or later) and gives each an **energy from 1 to 10**. If you don't like the result you correct it.
+
+- **On the waveform and the overview.** The large waveform and the overview take the **colour of each section**; on the large one the name sits on a small flag at the bottom that stays on the left while the section scrolls by. A click on the sections strip (the lower half of the overview) jumps to the start of that section.
+- **Markers.** Every section is bounded by a marker: **drag it** with the mouse on the waveform or the overview. It snaps to the bars; with **Shift** to the single beat.
+- **Right click** on the strip, a marker or a tile: **Rename**, **Type** (12 types, each with a colour), **Colour…** (any colour; *Torna al colore del tipo* undoes it), **New marker here**, **Move the start of this section to the playhead**, **Delete the start marker** (the section merges with the previous one), **Restore the automatic analysis sections**. A double click on the strip also renames.
+- **Corrections are saved per track** and the automatic analysis never touches them again.
+
+**SECTIONS pad mode (ZOLTHAR).** In the pad selector, **SECTIONS** (in the layout without jogwheel the **ZOLTHAR** tab) shows a box of thin, semi-transparent tiles, 4 × 2, one per section, with its name and colour. **Click** = jump to the start of the section, **double click** = rename, **right click** = the menu above. With more than 8 sections change page with ‹ › (**BANK A, B…**). At the bottom: **+ MARKER** (adds a marker where the playhead is), **VISTA AMPIA** (wide view: the waveform shows about 90 seconds so more boundaries are visible; no single beats, only one bar every 4 or 8) and **RIPRISTINA** (restore). The section you are in is highlighted.
+
+**From the controller.** The MIDI window has **Section 1…8**, **Next** and **Previous section**. With the **Colour LEDs** option the controller's pad LED takes the section's colour.
+
+**Loop snapped to kicks.** With **QUANTIZE** on, the start and end of a loop snap to the attack of the **nearest kick** (within 40 ms) with the same phase, so when the loop restarts you don't hear a second kick on top.
 
 ---
 
@@ -127,6 +159,8 @@ The **FX** panel works on the deck chosen with the **DECK** buttons (1 / 2) abov
 - **Track effects:** BEAT JUMP, BRAKE, SPINBACK, REVERSE. They act on the record, not on the signal.
 - **TIME** and **FEEL** (straight, triplet, dotted) set the step of tempo-synced effects.
 - **The three knobs** change name depending on the effect. For example in the echo they are **TONE**, **FEEDBACK** and **MIX**.
+- **Fourth knob (third parameter).** Under the three, a fourth knob changes name with the effect: the reverb's **PRE-DELAY** (delay before the tail, 0–120 ms), the flanger's **DEPTH**, the **RANGE** of the phaser and of the sweep. At the centre it behaves as before. In the reverb **DAMP** darkens the tail.
+- **FILTER on the effect.** The **FILTER** knob is a filter that acts **only on the effect's sound**, without touching the track: low-pass to the left (the effect gets darker), high-pass to the right, neutral at the centre.
 - The button next to the effect name turns it on. For brake and reverse, holding it for more than 0.35 seconds makes the effect last as long as you press.
 
 ---
@@ -145,6 +179,14 @@ In **Impostazioni → STEM** (Settings → STEM) choose the mode: **Automatico**
 **Preparing stems.** Right click on a track (or several tracks) or on a playlist → **Crea stem** (create stems). They are saved in a `stems` folder next to the tracks, losslessly compressed (about 45% of the original size). **Elimina gli stem preparati** (delete prepared stems) deletes them.
 
 There is a single separation model. In «Solo stem preparati», a track without stems shows a notice inviting you to prepare them.
+
+### The waveform of the stems
+
+As soon as the stems exist (saved, or being separated in real time) the waveform **shows them by itself**: the usual shape with the **four stems overlaid**, each in its own colour. Muting a stem with **M** or soloing it with **S** removes its layer or leaves it alone. Parts not separated yet are grey and fill in as they are ready. The peaks are saved next to the stems in a small file, so the waveform appears at once.
+
+**Stem colours.** In **Settings → INTERFACE → Colori degli stem** choose among five palettes: **Pastello** (pastel, default), **Tramonto** (sunset), **Oceano** (ocean), **Terra** (earth) and **Vivace** (vivid, the original). They apply to the waveform and to the STEMS panel (icon, name, knob ring, M and S buttons). In the layout without jogwheel each deck also has a **stem strip** with volume, mute and solo, working on its own deck regardless of the one chosen in the STEMS panel.
+
+**Separation adapts to the computer.** The part of the track about to be heard always runs at full speed; the rest slows down only on battery or when a Mac heats up (macOS thermal pressure). On Apple Silicon only the performance cores are used. Fast computers and GPUs are never slowed down. Between operations the separation uses no processor and, on PCs with many cores, uses fewer threads to leave room for the interface and the audio.
 
 ---
 
@@ -348,12 +390,22 @@ Everything is chosen in **Impostazioni → INTERFACCIA** (Settings → INTERFACE
 | **Dark Club** (default) | Graphite and aluminium with purple lights, platter with a perforated rim and a tone arm. |
 | **Industrial** | Dark metal, perforated and diamond plate, amber lights; motorised platter with an amber light ring. |
 | **Retro Hardware** | Brushed aluminium, cream-coloured buttons, red accents; an active button stays pressed and its label lights up. |
-
-In the Industrial and Retro skins the platter turns like a motorised platter: the outer ring, the screws and the hub turn at real speed, while the reflections on the metal stay still.
+| **Neon Sunset** | 1980s night: pink and cyan neon, sunset with palm trees in the top bar, platters with a flowing multicolour neon light, chrome knobs with a light ring that follows the value, coloured hot cues. |
 
 ### Theme colour
 
 Each skin has its own colour (purple, amber or red), used for lights, knobs, platters, waveforms and hot cues. To change it pick the hue on the **colour bar** and the shade in the **square** above (as in Photoshop), or type the hexadecimal code. Below you see a **live preview** of the interface changing as you choose. **↺ Ripristina colore predefinito** (reset to default colour) returns to the skin's colour. Green PLAY, amber CUE and the green-yellow-red meters stay fixed because they carry a meaning.
+
+### Other interface options
+
+In **Settings → INTERFACE**:
+
+- **Language**: Automatic (the system's), Italiano or English; it changes at once.
+- **Stem colours**: the palette of vocals, drums, bass and instruments (see [Stems](#stems)).
+- **Senza jogwheel (pads in place of the platter)**: removes the platter and the tone arm. In their place are the **pads** with the tabs **HOT CUE · ZOLTHAR · BEAT JUMP · LOOP ROLL · FRENO / REV**, the loop, **CUE and PLAY stacked**, the round buttons (ANCHOR, GRID, QUANT, PFL), a **stem strip** per deck with volume, mute and solo, a dedicated **FX tab**, square sampler pads and a narrower mixer column. **ZOLTHAR** (the track sections) takes the place of the pads. With the option off the platter and arm come back.
+- **Typeface.** The whole interface, the menus and the texts drawn on the waveforms use **Rajdhani**, included in the program (SIL Open Font License): same look on every computer, with no download.
+
+In the skins the platter, when present, **moves smoothly**: the displayed position never goes backwards during playback. The Dark Club skin's tone arm always fits next to the platter.
 
 ### Ultrawide monitors
 
@@ -364,6 +416,36 @@ When the window is at least 2.4 times wider than tall (for example a 32:9 monito
 - **on the right** folders, playlists and track list at full height.
 
 In this layout the library is always open, so the LIBRARY view is not needed. If you narrow the window the normal layout comes back. On traditional monitors nothing changes.
+
+---
+
+## Ableton Link
+
+**LINK** (next to PARALLEL, at the top) syncs tempo and beat with other programs and devices on the same network that use Ableton Link (Ableton Live, djay, iPad apps, drum machines…). A panel opens with:
+
+- the switch and the number of connected peers;
+- the shared tempo and four beat indicators;
+- **SEGUI** (follow): decks with SYNC on follow the network's tempo and beat; **GUIDA** (lead): SpinLab commands and the others follow your tempo;
+- **ALLINEA** (align): brings the decks in phase with the network at once;
+- **phase offset (ms)**: to compensate for your audio interface's latency.
+
+The phase is aligned to the beat, not to the bar. On first use Windows may ask for firewall permission: allow it for private networks. The settings are remembered.
+
+## Live broadcast
+
+SpinLab can stream the **master output** (everything you hear in the speakers) live to an **RTMP or RTMPS** server: Mixcloud Live, YouTube, Twitch, Facebook or any server. FFmpeg, already included in the program, does the work. You can record at the same time.
+
+**Settings → DIRETTA** (live):
+
+1. **Service**: Mixcloud Live, YouTube Live, Twitch, Facebook Live, **Server locale (prova)** (local server, for testing) or **Altro server RTMP** (other RTMP server). The address fills itself in; a reminder below says where to find the key.
+2. **Stream key**: given by the service. It is visible only if you tick **Mostra la chiave** and is stored **only on this computer**. With the local server any key will do.
+3. **Audio quality**: 128, 192, 256 or 320 kbps.
+4. **Video**: **Still image** (needed by Twitch, YouTube and Facebook, which want a video; pick an image with **Scegli…**, left empty it is a dark 1280×720 background) or **Audio only**.
+5. **AVVIA LA DIRETTA** (start the broadcast). Connecting can take a few seconds.
+
+Next to REC at the top is the **LIVE** indicator with the elapsed time: a click starts the broadcast with the last settings; while live, a click asks for confirmation and stops it. The panel shows the state (Connecting, Live, Connection lost: retrying…, Error), the kbps, the speed, the reconnection attempts and any discarded audio blocks. **If the connection drops SpinLab retries by itself.**
+
+To test without an account, start an RTMP server on the computer (for example MediaMTX) and use «Server locale». **Music rights** depend on the service. Mixcloud has the licences for DJ sets and requires a Pro subscription; YouTube, Twitch and Facebook may mute or interrupt a broadcast with protected music (Twitch has a DJ programme with a catalogue of tracks).
 
 ---
 
@@ -411,6 +493,10 @@ Audio settings cannot be changed while recording.
 ## MIDI controllers
 
 SpinLab works with any MIDI controller. Functions are mapped in the **SETTINGS → CONTROLLER MIDI** panel with MIDI learn. The mapping is saved automatically and can be exported and imported as text.
+
+### Controller profiles
+
+SpinLab includes **87 ready-made profiles** for the most common controllers (derived from Mixxx mappings, GPL). When you connect a known controller, at startup or later, a **window** appears with its name, its picture (or a generic drawing of the controller type) and its state (**Collegato** (connected) with the port name, or **Non collegato**). **Applica la mappatura** loads the profile in place of the current one; **Non mostrare più per questo controller** silences it; **Chiudi** closes it. In the MIDI panel, at the top, the **Profilo del controller** menu with **Applica** does the same by hand.
 
 ### The panel
 
@@ -479,6 +565,8 @@ Encoder steps have acceleration and a small ramp so they don't sound stepped. St
 ### LEDs
 
 Choose the port in **Uscita LED**. Every button mapping has two values (on and off) that SpinLab sends to the controller when the function changes state. It works only if the controller accepts LED messages via MIDI.
+
+**Colour LEDs.** With the option on, the controller's pad LEDs take the colour of the hot cue or section they control.
 
 ---
 

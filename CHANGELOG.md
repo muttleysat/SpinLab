@@ -2,6 +2,31 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## Unreleased
+
+### Library
+- **Smart playlists (✦)** filled by filters (text, genre, tags, BPM, key and Camelot-compatible keys, rating, date added, year) with a live count.
+- **Online covers**: search by title and artist (iTunes, Deezer, artist photo) for one or many tracks, choose among alternatives, remove the downloaded one.
+- **Library maintenance (🔧)**: relink missing files keeping analysis, grids, sections and cues; find and merge duplicates. Files on disk are never deleted.
+- **ARMONICI** tab (harmonic suggestions in three Camelot bands, tempo ±6%) and **STORICO** tab (night tracklist, export TXT/CSV).
+- Ctrl+A selects all tracks; "Remove from playlist" is first in the track menu; the browser's native menu no longer appears.
+- Camelot colours and the analysis bar no longer change with the palette.
+- Faster analysis: several tracks in parallel and more threads for the beat network.
+
+### Decks
+- **Hot cues are now saved per track, with name and colour** (right click on a pad).
+- **PARALLEL** strip with both waveforms, also on ultrawide monitors.
+
+### Live, controllers and layout
+- **Live broadcast** of the master output over RTMP/RTMPS (Mixcloud, YouTube, Twitch, Facebook, local server), DIRETTA panel and LIVE indicator, automatic reconnection.
+- **Layout without jogwheel** (pads, stem strip per deck, FX tab, ZOLTHAR sections in place of the pads), also in the Retro skin.
+- **Effects**: third parameter (reverb pre-delay, flanger depth, phaser range) and a filter on the effect's sound only.
+- **Controller profiles**: 87 mappings converted from Mixxx, list in the MIDI settings and a window when a known controller is connected.
+- **Loop snapped to kicks** with QUANTIZE.
+
+### Sync
+- **Ableton Link**: LINK button with follow/lead, align and phase offset.
+
 ## 0.4.0 — 11 December 2026
 
 ### Track structure
