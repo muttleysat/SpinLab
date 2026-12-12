@@ -1938,3 +1938,26 @@ body.vw-ok .lnkbtn { display: inline-flex; }
 #linkPop .lkmodes { display: flex; gap: 6px; } #linkPop .lkmodes button { flex: 1; padding: 7px 4px; letter-spacing: .6px; font-weight: 600; font-size: 11px; }
 #linkPop .lkmodes button.on { color: #ffd21f; border-color: #ffd21f; background: rgba(255, 210, 31, .12); }
 #linkPop .lkhelp { color: var(--dim); font-size: 11px; line-height: 1.4; }
+/* preset degli stem sotto la striscia di ogni deck (layout senza jogwheel) */
+.stmini .smpre { grid-column: 1 / -1; display: flex; gap: 5px; }
+.stmini .smpre button { flex: 1; height: 20px; padding: 0 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .6px; border-radius: 4px; }
+.stmini .smpre button.on { background: #6a2cff; border-color: #a76bff; color: #fff; }
+/* pad della batteria quadrati: la misura e' la piu' grande che sta nel riquadro (larghezza e altezza disponibili) */
+#drumBox { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+#drumPads { flex: none; flex-basis: auto; --ps: max(20px, min(calc((100cqw - 21px) / 4), calc((100cqh - 21px) / 4))); grid-template-columns: repeat(4, var(--ps)); grid-auto-rows: var(--ps); }
+#drumPads .dpad { min-height: 0; aspect-ratio: 1 / 1; }
+/* nelle viste con il riquadro a altezza libera (LIBRARY, ultrawide) i pad non possono prendere l'altezza dal contenitore: quadrati per larghezza, con un massimo */
+body.view-lib #drumBox, body.ultrawide #drumBox { container-type: normal; flex: none; display: block; }
+body.view-lib #drumPads, body.ultrawide #drumPads { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; max-width: 340px; margin: 0 auto; width: 100%; }
+/* Zolthar: il Q (quantize) resta visibile, come la riga dei valori resta nascosta */
+body.nojog .deck.sec-on .pdock .prow { display: flex; justify-content: flex-end; margin-top: 3px; }
+body.nojog .deck.sec-on .pdock .prow > :not([data-r="qbtn"]) { display: none; }
+
+/* batteria: i pad quadrati a sinistra e i comandi del pad scelto a destra, alti quanto i pad (niente spazi vuoti ai lati) */
+body:not(.view-lib):not(.ultrawide) #drumBox { display: flex; gap: 8px; align-items: flex-start; justify-content: center; }
+body:not(.view-lib):not(.ultrawide) #drumPads { --ps: max(20px, min(calc((100cqw - 124px - 8px - 21px) / 4), calc((100cqh - 21px) / 4))); }
+body:not(.view-lib):not(.ultrawide) #drumEdit { width: 124px; flex: none; margin-top: 0; align-self: flex-start; height: calc(4 * max(20px, min(calc((100cqw - 124px - 8px - 21px) / 4), calc((100cqh - 21px) / 4))) + 21px); overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+body:not(.view-lib):not(.ultrawide) #drumEdit .de-knobs { grid-template-columns: repeat(2, 1fr); gap: 4px; flex: 1; align-content: space-around; }
+body:not(.view-lib):not(.ultrawide) #drumEdit .knob { width: 36px; height: 36px; }
+#insp[hidden] { display: none; }
+#insp.multi .one { display: none; }

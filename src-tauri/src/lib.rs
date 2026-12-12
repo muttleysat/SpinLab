@@ -1092,9 +1092,10 @@ fn playlist_delete(lib: State<'_, Arc<Library>>, id: i64) {
 }
 
 #[tauri::command]
-fn playlist_add(app: tauri::AppHandle, lib: State<'_, Arc<Library>>, q: State<'_, Arc<AnalysisQueue>>, id: i64, tracks: Vec<i64>) {
+fn playlist_add(app: tauri::AppHandle, st: State<'_, App>, lib: State<'_, Arc<Library>>, q: State<'_, Arc<AnalysisQueue>>, id: i64, tracks: Vec<i64>) {
     lib.playlist_add(id, &tracks);
     queue_analysis(&app, q.inner(), lib.inner(), lib.paths_of(&tracks));
+    cover_auto(&app, st.dir.clone(), lib.inner().clone(), tracks);
 }
 
 #[tauri::command]
@@ -1168,6 +1169,55 @@ fn cover_fetch(app: tauri::AppHandle, st: State<'_, App>, lib: State<'_, Arc<Lib
         COVER_BUSY.store(false, SeqCst);
     });
     Ok(())
+}
+
+/// Scarica da sole le copertine mancanti dei brani aggiunti a una playlist (opzione in Impostazioni → Interfaccia, accesa di base).
+static COVER_AUTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// brani in attesa della ricerca automatica (la ricerca va un brano alla volta, e una lista in corso non si perde)
+static COVER_QUEUE: Mutex<Vec<i64>> = Mutex::new(Vec::new());
+
+#[tauri::command]
+fn cover_auto_set(on: bool) {
+    COVER_AUTO.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Mette in coda la ricerca delle copertine mancanti. Non fa niente se l'opzione e' spenta. Parte solo se non c'e' gia' una ricerca in corso
+/// (in quel caso il lavoro in corso prende anche questi brani appena ha finito).
+fn cover_auto(app: &tauri::AppHandle, dir: std::path::PathBuf, lib: Arc<Library>, ids: Vec<i64>) {
+    use std::sync::atomic::Ordering::SeqCst;
+    if !COVER_AUTO.load(SeqCst) || ids.is_empty() {
+        return;
+    }
+    COVER_QUEUE.lock().extend(ids);
+    if COVER_BUSY.swap(true, SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        stems::background_priority();
+        let (mut done, mut found) = (0usize, 0usize);
+        loop {
+            let batch: Vec<i64> = std::mem::take(&mut *COVER_QUEUE.lock());
+            if batch.is_empty() {
+                break;
+            }
+            let total = done + batch.len();
+            for id in batch {
+                if let Some((path, artist, title)) = lib.track_meta(id) {
+                    if !(artist.trim().is_empty() && title.trim().is_empty()) && art_bytes(&dir, &path).is_none() {
+                        if matches!(covers::fetch(&covers::cache_file(&dir, &path), &artist, &title), Ok(true)) {
+                            found += 1;
+                            let _ = app.emit("cover-done", path);
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(350));
+                    }
+                }
+                done += 1;
+                let _ = app.emit("cover-progress", (done, total, found));
+            }
+        }
+        COVER_BUSY.store(false, SeqCst);
+    });
 }
 
 #[derive(Serialize)]
@@ -1834,6 +1884,7 @@ async fn fs_tracks(lib: State<'_, Arc<Library>>, path: String) -> Result<Vec<Lib
 #[tauri::command]
 async fn playlist_add_folder(
     app: tauri::AppHandle,
+    st: State<'_, App>,
     lib: State<'_, Arc<Library>>,
     q: State<'_, Arc<AnalysisQueue>>,
     id: i64,
@@ -1849,6 +1900,7 @@ async fn playlist_add_folder(
     .await
     .map_err(|e| e.to_string())?;
     queue_analysis(&app, q.inner(), lib.inner(), tracks.iter().map(|t| t.path.clone()).collect());
+    cover_auto(&app, st.dir.clone(), lib.inner().clone(), tracks.iter().map(|t| t.id).collect());
     Ok(tracks.len())
 }
 
@@ -2044,7 +2096,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_track, deck_cmd, fx_set, mixer_cmd, pad_load, pad_cmd, get_state, lib_scan, lib_add_files,
             lib_search, lib_update_tags, phrases_get, phrases_save, stems_wave, lib_remove, playlists, playlist_create, playlist_rename, playlist_delete,
-            playlist_add, playlist_remove, playlist_move, audio_info, audio_set, startup_files, grid_cmd,
+            playlist_add, cover_auto_set, playlist_remove, playlist_move, audio_info, audio_set, startup_files, grid_cmd,
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,

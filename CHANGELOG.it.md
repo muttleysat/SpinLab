@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
-## Non rilasciato
+## 0.4.0 — 12 dicembre 2026
 
 ### Libreria
 - **Playlist intelligenti (✦)** riempite da filtri (testo, genere, tag, BPM, tonalità e tonalità compatibili Camelot, valutazione, data di aggiunta, anno) con conteggio in tempo reale.
@@ -26,8 +26,6 @@
 
 ### Sincronia
 - **Ableton Link**: pulsante LINK con segui/guida, allinea e sfasamento.
-
-## 0.4.0 — 11 dicembre 2026
 
 ### Struttura del brano
 - **Sezioni del brano** (intro, verse, pre-chorus, chorus, bridge, build, drop, breakdown, outro…) trovate dalla griglia e dai livelli di bassi, medi e alti della forma d'onda (metodo di openDJ, GPL 2.0 o successiva), con un'energia da 1 a 10.

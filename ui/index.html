@@ -107,8 +107,8 @@
       <div class="side-title">TAG &amp; INFO <button id="inspClose">×</button></div>
       <div id="insp-empty">Seleziona un brano</div>
       <form id="insp" hidden>
-        <label>Titolo<input name="title"></label>
-        <label>Artista<input name="artist"></label>
+        <label class="one">Titolo<input name="title"></label>
+        <label class="one">Artista<input name="artist"></label>
         <label>Album<input name="album"></label>
         <label>Genere<input name="genre"></label>
         <label>Tag (separati da virgola)<input name="tags" placeholder="peak, vocal, opener"></label>
@@ -146,16 +146,18 @@
     </div>
     <div class="pn" id="pn-drums">
       <div class="sampler-head"><span>VOL</span><input type="range" id="drumVol" min="0" max="1.5" step="0.01" value="0.9"><span class="midi" id="midiStat" title="Controller MIDI collegati">MIDI: —</span></div>
-      <div id="drumPads" title="Mouse, tastiera (ZXCV · ASDF · QWER · 1234) o pad MIDI (note 36–51) · trascina un campione su un pad · tasto destro: reverse, MIDI learn, gate, choke"></div>
-      <div id="drumEdit" class="drumedit">
-        <div class="de-head"><b id="deName">PAD —</b><span id="deInfo"></span></div>
-        <div class="de-knobs">
-          <div class="knobwrap" title="Attacco: quanto ci mette il suono a salire · doppio clic: immediato"><div class="knob" data-de="attack"></div><span>ATT</span><small data-dv="attack"></small></div>
-          <div class="knobwrap" title="Decadimento: quanto ci mette a scendere fino al sostegno · doppio clic: nessuno"><div class="knob" data-de="decay"></div><span>DEC</span><small data-dv="decay"></small></div>
-          <div class="knobwrap" title="Sostegno: il volume dopo il decadimento · doppio clic: pieno"><div class="knob" data-de="sustain"></div><span>SUS</span><small data-dv="sustain"></small></div>
-          <div class="knobwrap" title="Rilascio: quanto ci mette a spegnersi quando lasci il pad (in modo gate) · doppio clic: subito"><div class="knob" data-de="release"></div><span>REL</span><small data-dv="release"></small></div>
-          <div class="knobwrap" title="Volume del pad · doppio clic: 100%"><div class="knob" data-de="gain"></div><span>VOL</span><small data-dv="gain"></small></div>
-          <div class="knobwrap" title="Intonazione in semitoni · doppio clic: originale"><div class="knob" data-de="tune"></div><span>TUNE</span><small data-dv="tune"></small></div>
+      <div id="drumBox">
+        <div id="drumPads" title="Mouse, tastiera (ZXCV · ASDF · QWER · 1234) o pad MIDI (note 36–51) · trascina un campione su un pad · tasto destro: reverse, MIDI learn, gate, choke"></div>
+        <div id="drumEdit" class="drumedit">
+          <div class="de-head"><b id="deName">PAD —</b><span id="deInfo"></span></div>
+          <div class="de-knobs">
+            <div class="knobwrap" title="Attacco: quanto ci mette il suono a salire · doppio clic: immediato"><div class="knob" data-de="attack"></div><span>ATT</span><small data-dv="attack"></small></div>
+            <div class="knobwrap" title="Decadimento: quanto ci mette a scendere fino al sostegno · doppio clic: nessuno"><div class="knob" data-de="decay"></div><span>DEC</span><small data-dv="decay"></small></div>
+            <div class="knobwrap" title="Sostegno: il volume dopo il decadimento · doppio clic: pieno"><div class="knob" data-de="sustain"></div><span>SUS</span><small data-dv="sustain"></small></div>
+            <div class="knobwrap" title="Rilascio: quanto ci mette a spegnersi quando lasci il pad (in modo gate) · doppio clic: subito"><div class="knob" data-de="release"></div><span>REL</span><small data-dv="release"></small></div>
+            <div class="knobwrap" title="Volume del pad · doppio clic: 100%"><div class="knob" data-de="gain"></div><span>VOL</span><small data-dv="gain"></small></div>
+            <div class="knobwrap" title="Intonazione in semitoni · doppio clic: originale"><div class="knob" data-de="tune"></div><span>TUNE</span><small data-dv="tune"></small></div>
+          </div>
         </div>
       </div>
     </div>
@@ -312,6 +314,8 @@ SOFTWARE.</pre></details>
     <label>Lingua<select id="uiLang"><option value="auto">Automatica (lingua del sistema)</option><option value="it" data-noi18n>Italiano</option><option value="en" data-noi18n>English</option></select></label>
     <label>Colori degli stem<select id="stemPal"></select></label>
     <label class="chk" title="Toglie il piatto e il braccio: al loro posto stanno i pad, il loop, CUE/PLAY e i tasti rotondi. Zolthar (le sezioni del brano) prende il posto dei pad"><input type="checkbox" id="noJog"> Senza jogwheel (pad al posto del piatto)</label>
+    <label class="chk" title="Quando aggiungi un brano a una playlist e non ha la copertina, SpinLab la cerca online (iTunes, poi Deezer) con artista e titolo"><input type="checkbox" id="coverAuto"> Scarica la copertina mancante quando aggiungo un brano a una playlist</label>
+    <p class="hint">Per la ricerca vengono inviati ad Apple (iTunes) e a Deezer solo l'artista e il titolo del brano. Spegni l'opzione se non vuoi che SpinLab usi internet in questo modo.</p>
     <p class="hint">I quattro colori degli stem (voce, batteria, basso, strumenti) nella forma d'onda e nel pannello STEMS.</p>
     <p class="hint">La lingua cambia subito. Automatica usa l'italiano se il sistema è in italiano, altrimenti l'inglese.</p>
     <div id="uiModeBox">

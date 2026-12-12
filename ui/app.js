@@ -1061,6 +1061,7 @@ async function phAdd(i, t, free) {
   if (t < 0.5 || t > d.dur - 0.5 || d.phrases.some((p) => Math.abs(p.start - t) < 0.5)) { toast("Qui c'e' gia' un marker"); return; }
   const k = d.phrases.findIndex((p) => t >= p.start && t < p.end), parent = d.phrases[k] || d.phrases[d.phrases.length - 1];
   d.phrases.splice(k + 1, 0, { start: t, end: parent.end, kind: "custom", name: "Sezione", energy: parent.energy || 5 });
+  d.secPage = Math.floor((k + 1) / 8); // il nuovo marker puo' stare su un'altra pagina (8 per pagina): la si mostra
   await phSave(i);
   phRename(i, k + 1);
 }
@@ -1171,6 +1172,9 @@ function secHighlight(i) {
   const d = decks[i], panel = DK[i].r("secpanel"); if (panel.hidden || !d.phrases?.length) return;
   const k = phIndexAt(d, currentPos(i));
   if (panel._cur === k) return;
+  // la pagina dei riquadri segue la sezione in cui si trova il brano (8 per pagina)
+  // (solo quando cambia la sezione: renderSecList azzera panel._cur, e senza questo filtro ogni cambio pagina a mano verrebbe annullato)
+  if (k >= 0 && d._secFollow !== k) { d._secFollow = k; if (Math.floor(k / 8) !== (d.secPage || 0)) { d.secPage = Math.floor(k / 8); renderSecList(i); } }
   panel._cur = k;
   panel.querySelectorAll(".sectile[data-k]").forEach((t) => t.classList.toggle("act", +t.dataset.k === k));
 }
@@ -2644,17 +2648,27 @@ function showTrackInfo() {
 }
 function showInspector() {
   showTrackInfo();
-  const form = $("#insp"), t = lib.sel.size === 1 ? trackById([...lib.sel][0]) : null;
-  form.hidden = !t; $("#insp-empty").hidden = !!t || false;
-  $("#insp-empty").textContent = lib.sel.size > 1 ? `${lib.sel.size} brani selezionati` : "Seleziona un brano";
-  if (!t) return;
-  form.dataset.id = t.id;
-  ["title", "artist", "album", "genre", "tags", "comment"].forEach((k) => (form.elements[k].value = t[k]));
-  $("#stars").innerHTML = stars(t.rating);
+  const form = $("#insp"), ts = [...lib.sel].map(trackById).filter(Boolean), n = ts.length, multi = n > 1;
+  form.hidden = !n; form.classList.toggle("multi", multi);
+  // con piu' brani: titolo e artista non si toccano, si modificano solo i campi comuni (album, genere, tag, valutazione, commento)
+  $("#insp-empty").hidden = n === 1;
+  $("#insp-empty").textContent = multi ? `${n} brani selezionati: si modificano solo i campi comuni, titolo e artista restano com'e'` : "Seleziona un brano";
+  if (!n) return;
+  form.dataset.ids = ts.map((t) => t.id).join(",");
+  ["title", "artist", "album", "genre", "tags", "comment"].forEach((k) => {
+    const el = form.elements[k]; if (el.dataset.ph === undefined) el.dataset.ph = el.placeholder || "";
+    const same = ts.every((t) => (t[k] || "") === (ts[0][k] || ""));
+    el.value = same ? ts[0][k] || "" : "";
+    el.placeholder = multi && !same ? "— valori diversi —" : el.dataset.ph;
+  });
+  $("#stars").innerHTML = stars(ts.every((t) => t.rating === ts[0].rating) ? ts[0].rating : 0);
 }
+const inspIds = () => ($("#insp").dataset.ids || "").split(",").filter(Boolean).map(Number);
 $("#insp").addEventListener("change", async (e) => {
-  const id = +$("#insp").dataset.id, k = e.target.name; if (!k) return;
-  await inv("lib_update_tags", { id, update: { [k]: e.target.value } }); refreshLib();
+  const ids = inspIds(), k = e.target.name; if (!k || !ids.length) return;
+  if (ids.length > 1 && (k === "title" || k === "artist")) return;
+  await Promise.all(ids.map((id) => inv("lib_update_tags", { id, update: { [k]: e.target.value } })));
+  refreshLib();
 });
 $("#brUp").onclick = () => libMove(-1);
 $("#brDown").onclick = () => libMove(1);
@@ -2671,9 +2685,10 @@ document.addEventListener("keydown", (e) => {
 $("#inspBtn").onclick = () => { $("#inspector").hidden = !$("#inspector").hidden; };
 $("#inspClose").onclick = () => ($("#inspector").hidden = true);
 $("#stars").addEventListener("click", async (e) => {
-  if (!e.target.dataset.star) return; const id = +$("#insp").dataset.id, t = trackById(id);
-  const n = +e.target.dataset.star === t.rating ? 0 : +e.target.dataset.star;
-  await inv("lib_update_tags", { id, update: { rating: n } }); await refreshLib(); showInspector();
+  if (!e.target.dataset.star) return; const ids = inspIds(), t = trackById(ids[0]); if (!t) return;
+  const same = ids.every((id) => trackById(id)?.rating === t.rating);
+  const n = same && +e.target.dataset.star === t.rating ? 0 : +e.target.dataset.star;
+  await Promise.all(ids.map((id) => inv("lib_update_tags", { id, update: { rating: n } }))); await refreshLib(); showInspector();
 });
 
 /* menu contestuale */
@@ -3191,3 +3206,13 @@ initTree();
   const sel = $("#uiLang");
   if (sel) { sel.value = I18N.chosen(); sel.onchange = () => I18N.set(sel.value); }
 }
+
+/* copertine mancanti scaricate da sole all'aggiunta a una playlist (opzione in Impostazioni → Interfaccia, accesa di base) */
+(() => {
+  const KEY = "spinlab.coverAuto", on = () => { try { return localStorage.getItem(KEY) !== "0"; } catch (e) { return true; } };
+  const send = () => inv("cover_auto_set", { on: on() }).catch(() => {});
+  send();
+  const chk = document.getElementById("coverAuto");
+  if (chk) { chk.checked = on(); chk.onchange = () => { try { localStorage.setItem(KEY, chk.checked ? "1" : "0"); } catch (e) {} send(); }; }
+})();
+

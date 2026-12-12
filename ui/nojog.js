@@ -29,6 +29,15 @@
   function addStems(deck) {
     const i = +deck.dataset.i, box = document.createElement("div"); box.className = "stmini";
     box.innerHTML = STEMS.map((s) => `<div class="smcol" data-k="${s.k}"><div class="sml"><span class="smi">${s.ic}</span><span class="smn">${s.n}</span></div><div class="knob" data-f="${s.k}" title="Volume dello stem · doppio clic: pieno"></div><div class="smms"><button class="m" data-m="${s.k}" title="Muto">M</button><button class="s" data-s="${s.k}" title="Solo">S</button></div></div>`).join("");
+    // preset ACAPELLA / INSTRUMENTAL / ALL per questo deck (come nel pannello STEMS, che qui lascia il posto agli FX)
+    const pre = document.createElement("div"); pre.className = "smpre";
+    pre.innerHTML = `<button data-pp="acap" title="Solo la voce">ACAPELLA</button><button data-pp="inst" title="Tutto tranne la voce">INSTRUMENTAL</button><button data-pp="all" title="Tutti gli stem">ALL</button>`;
+    box.append(pre);
+    pre.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+      const dd = decks[i]; if (!dd?.stGains) return;
+      dd.stGains = [...PRESETS[b.dataset.pp]]; dd.stGains.forEach((g, k) => { if (g > 0) dd.stMem[k] = 1; });
+      touchStems(i); syncStems();
+    }));
     const d = () => decks[i];
     const toggle = (k) => { if (d().stGains[k] > 0.001) { d().stMem[k] = d().stGains[k]; d().stGains[k] = 0; } else d().stGains[k] = d().stMem[k] || 1; touchStems(i); syncStems(); };
     box.querySelectorAll(".knob").forEach((f) => makeKnob(f, { value: 1, def: 1, onChange: (v) => { const k = +f.dataset.f; d().stGains[k] = v; if (v > 0.001) d().stMem[k] = v; touchStems(i); } }));
@@ -53,6 +62,7 @@
         col.querySelector(".m").classList.toggle("on", g <= 0.001);
         col.querySelector(".s").classList.toggle("on", g > 0.001 && d.stGains.every((x, j) => j === k || x <= 0.001));
       });
+      box.querySelectorAll(".smpre button").forEach((b) => b.classList.toggle("on", PRESETS[b.dataset.pp].every((x, k) => Math.abs(x - d.stGains[k]) < 0.01)));
     });
   }
   setInterval(syncStems, 400);

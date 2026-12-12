@@ -2,7 +2,7 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
-## Unreleased
+## 0.4.0 — 12 December 2026
 
 ### Library
 - **Smart playlists (✦)** filled by filters (text, genre, tags, BPM, key and Camelot-compatible keys, rating, date added, year) with a live count.
@@ -26,8 +26,6 @@
 
 ### Sync
 - **Ableton Link**: LINK button with follow/lead, align and phase offset.
-
-## 0.4.0 — 11 December 2026
 
 ### Track structure
 - **Sections of the track** (intro, verse, pre-chorus, chorus, bridge, build, drop, breakdown, outro…) found from the beat grid and the bass, mid and high levels of the waveform (method from openDJ, GPL 2.0 or later), with an energy from 1 to 10.
