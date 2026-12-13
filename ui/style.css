@@ -2030,4 +2030,12 @@ body.view-seq #browser { display: none; }
 .cdbtn.on { opacity: 1; background: var(--accent); border-color: var(--accent); color: #fff; }
 .mtop .zmixbox { display: flex; gap: 2px; } .zmix { height: 24px; padding: 0 8px; font-size: 10px; font-weight: 800; letter-spacing: .8px; border-radius: 11px; flex: none; opacity: .7; }
 .zmix.on { opacity: 1; background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent); }
+/* suggerimento di mix armonico accanto alla tonalita' del deck */
+.kv.key { position: relative; }
+.kfit { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 1px; height: 15px; padding: 0 6px; font-size: 9px; font-weight: 800; letter-spacing: .4px; border-radius: 8px; white-space: nowrap; background: #e5b13a; border-color: #e5b13a; color: #1a1405; z-index: 5; }
+.kfit[hidden] { display: none; }
+.kst { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.kst button { width: 16px; height: 16px; padding: 0; font-size: 12px; line-height: 1; border-radius: 50%; opacity: .6; }
+.kst button:hover:not(:disabled) { opacity: 1; }
+.kst button.on { opacity: 1; background: var(--accent); border-color: var(--accent); color: #fff; }
 

@@ -311,7 +311,7 @@ function deckHTML(i) {
     <div class="meta"><div class="title" data-r="title">Trascina qui un brano o usa ${IC.note.replace(/width="22" height="22"/, 'width="13" height="13" style="display:inline;vertical-align:-2px"')}</div><div class="artist"><span data-r="artist" data-noi18n></span><span class="stm" data-r="stm"></span></div></div>
     <div class="dload"><button data-r="load" title="Carica sul deck il brano selezionato in libreria (senza selezione apre la scelta file)">LOAD</button><button data-r="eject" title="Svuota il deck">&#9167;</button></div>
     <div class="led" data-r="beat"></div>
-    <div class="kv key"><small>KEY</small><b data-r="key">--</b></div>
+    <div class="kv key"><small>KEY</small><span class="kst"><button data-r="ksm" title="Abbassa la tonalità di un semitono (tasto destro: torna all'originale)">&minus;</button><b data-r="key">--</b><button data-r="ksp" title="Alza la tonalità di un semitono (tasto destro: torna all'originale)">+</button></span><button class="kfit" data-r="kfit" data-noi18n hidden></button></div>
     <div class="kv"><small>BPM</small><b data-r="bpm">--</b></div>
     <div class="clock2"><b data-r="remain">-00:00</b><span data-r="time">00:00 / 00:00</span></div>
   </div>
@@ -412,7 +412,7 @@ function bindDeck(i) {
   const r = (n) => $(`[data-r="${n}"]`, el), sr = (n) => $(`[data-r="${n}"]`, st);
   DK[i] = {
     el, strip: st, r, sr,
-    art: r("art"), title: r("title"), artist: r("artist"), stm: r("stm"), key: r("key"), bpm: r("bpm"), remain: r("remain"), time: r("time"), beat: r("beat"),
+    kfit: r("kfit"), ksm: r("ksm"), ksp: r("ksp"), art: r("art"), title: r("title"), artist: r("artist"), stm: r("stm"), key: r("key"), bpm: r("bpm"), remain: r("remain"), time: r("time"), beat: r("beat"),
     cdown: r("cdown"), cdbtn: r("cdbtn"), play: r("play"), cue: r("cue"), sync: r("sync"), pfl: r("pfl"), pfl2: sr("pfl2"), range: r("range"), tempo: r("tempo"), tempoval: r("tempoval"),
     lsz: r("lsz"), hot: $$("[data-hot]", el), modebtn: r("mode"), pval: r("pval"), pdn: r("pdn"), pup: r("pup"), qbtn: r("qbtn"), qpill: r("qpill"), slipbtn: r("slipbtn"), prow: $(".prow", el), grid: r("grid"), anchor: r("anchor"), tzero: r("tzero"), meterL: sr("meterL"), meterR: sr("meterR"), eject: r("eject"), vol: sr("vol"), fxkind: sr("fxkind"), fxon: sr("fxon"),
     knobs: $$("[data-k]", st), plat: $("canvas.plat", el), vpv: $(".vpv", el), zoomCv: $("canvas.zoom", el), over: $("canvas.over", el),
@@ -1203,6 +1203,39 @@ function dropCountdown(i) {
     + `<div class="cd-s">${Array.from({ length: 8 }, (_, q) => `<i class="${q < 9 - n ? "on" : ""}"></i>`).join("")}</div>`;
   el.hidden = false;
 }
+/* ---- mix armonico: se due brani non vanno d'accordo ma sono vicini, suggerisce di quanti semitoni spostarne uno
+   (compatibili: stesso numero Camelot, oppure ±1 con la stessa lettera). Si sposta al massimo di 2 semitoni. */
+const camParse = (c) => { const m = /^(\d{1,2})([AB])$/.exec(c || ""); return m ? { n: +m[1], l: m[2] } : null; };
+const camOk = (a, b) => a.n === b.n || (a.l === b.l && (Math.abs(a.n - b.n) === 1 || Math.abs(a.n - b.n) === 11));
+const camShift = (k, st) => ({ n: (((k.n - 1 + 7 * st) % 12) + 12) % 12 + 1, l: k.l });
+function keyFit() {
+  const en = I18N.lang === "en";
+  const info = decks.map((d) => (d.snap?.loaded ? { k: camParse(d.snap.key_now), playing: !!d.snap.playing } : null));
+  decks.forEach((d, i) => {
+    const el = DK[i]?.kfit; if (!el) return;
+    let sug = null;
+    const me = info[i];
+    if (me?.k) {
+      // il riferimento: il primo altro deck che suona
+      const j = info.findIndex((o, x) => x !== i && o?.k && o.playing);
+      const wants = j >= 0 && (!me.playing || (info[j].playing && i > j));
+      if (wants && !camOk(me.k, info[j].k)) {
+        for (const st of [1, -1, 2, -2]) {
+          const nk = camShift(me.k, st);
+          if (camOk(nk, info[j].k)) { sug = { st, nk: nk.n + nk.l, ref: j, rk: info[j].k.n + info[j].k.l }; break; }
+        }
+      }
+    }
+    const key = sug ? `${sug.st}|${sug.nk}|${sug.ref}|${I18N.lang}` : "";
+    if (el._key === key) return;
+    el._key = key;
+    if (!sug) { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = (sug.st > 0 ? "+" : "\u2212") + Math.abs(sug.st) + " st";
+    el.title = en ? `To mix in key with deck ${sug.ref + 1} (${sug.rk}): shift this track by ${sug.st > 0 ? "+" : ""}${sug.st} semitone${Math.abs(sug.st) > 1 ? "s" : ""} → ${sug.nk}. Click to apply` : `Per mixare in armonia con il deck ${sug.ref + 1} (${sug.rk}): sposta questo brano di ${sug.st > 0 ? "+" : ""}${sug.st} semitono${Math.abs(sug.st) > 1 ? "i" : ""} → ${sug.nk}. Clic per applicare`;
+    el.onclick = (e) => { e.stopPropagation(); dc(i, "key_semitone", sug.st); };
+  });
+}
 // la sezione in cui si trova il brano e' evidenziata
 function secHighlight(i) {
   const d = decks[i], panel = DK[i].r("secpanel"); if (panel.hidden || !d.phrases?.length) return;
@@ -1800,6 +1833,13 @@ function updateDeckUI(i, s) {
   else if (!s.loaded && !d.loading) { setText(D.title, "Trascina qui un brano o usa ♫"); setText(D.artist, ""); }
   setText(D.bpm, s.bpm_now ? s.bpm_now.toFixed(1) : "--");
   setText(D.key, s.key_now || "--");
+  keyFit();
+  if (!D.ksm._h) {
+    D.ksm._h = 1;
+    D.ksm.onclick = () => dc(i, "key_semitone", -1); D.ksp.onclick = () => dc(i, "key_semitone", 1);
+    D.ksm.oncontextmenu = D.ksp.oncontextmenu = (e) => { e.preventDefault(); dc(i, "key_reset"); };
+  }
+  { const sh = s.key_shift || 0; D.ksm.classList.toggle("on", sh < 0); D.ksp.classList.toggle("on", sh > 0); D.ksm.disabled = D.ksp.disabled = !s.loaded; }
   D.key.title = s.key_orig ? `Originale ${s.key_orig} (${s.key_orig_name}) → ora ${s.key_now} (${s.key_now_name})` : "";
   setText(D.remain, "-" + mmss(s.duration - s.pos));
   // negli ultimi 20 secondi il conto alla rovescia lampeggia in rosso: il brano sta per finire

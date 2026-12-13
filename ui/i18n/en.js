@@ -545,6 +545,8 @@ window.SL_I18N_EN = {
     "Stile della transizione di Z-MIX: Batteria prima": "Z-MIX transition style: Drums first",
     "Stile della transizione di Z-MIX: Voce libera": "Z-MIX transition style: Free vocal",
     "Stile della transizione di Z-MIX: Taglio sulla frase": "Z-MIX transition style: Phrase cut",
+    "Abbassa la tonalità di un semitono (tasto destro: torna all'originale)": "Lowers the key by a semitone (right-click: back to the original)",
+    "Alza la tonalità di un semitono (tasto destro: torna all'originale)": "Raises the key by a semitone (right-click: back to the original)",
     "Guida al controller MIDI": "MIDI controller guide",
     "(SHIFT, livelli dei pad, encoder, jog). Collega il controller, premi «Learn» accanto a una funzione e muovi o premi il controllo da assegnare. Funziona con qualsiasi controller MIDI. I tasti con SHIFT si assegnano con la casella SHIFT dopo aver assegnato il tasto SHIFT stesso.": "(SHIFT, pad layers, encoders, jog). Connect the controller, press «Learn» next to a function and move or press the control to map. It works with any MIDI controller. Buttons with SHIFT are mapped with the SHIFT box after mapping the SHIFT button itself.",
     "Collegati:": "Connected:",
