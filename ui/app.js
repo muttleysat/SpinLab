@@ -2782,6 +2782,15 @@ T.event.listen("tauri://drag-drop", async (e) => {
     for (let n = 0; n < Math.min(paths.length, slots.length); n++) await load(slots[n], paths[n]);
     if (paths.length > slots.length) toast(`Caricati ${slots.length} campioni su ${paths.length}: non ci sono altri pad liberi.`);
   };
+  // sequencer: il file cade su una riga e sostituisce il campione di quel pad; con piu' file si riempiono le righe che seguono (sostituendo)
+  const sqRow = el?.closest(".sq-row");
+  if (paths.length && sqRow) {
+    const r0 = +sqRow.dataset.r, rows = $$("#sqGrid .sq-row").length;
+    for (let n = 0; n < paths.length && r0 + n < rows; n++) await loadDrum(r0 + n, paths[n]);
+    if (r0 + paths.length > rows) toast(`Caricati ${rows - r0} campioni su ${paths.length}: le righe finiscono qui (aggiungine con + RIGA).`);
+    return;
+  }
+  if (paths.length && el?.closest("#seqv")) { toast("Trascina il campione su una riga del sequencer."); return; }
   if (paths.length && el?.closest("#pn-drums")) {
     await fill($$(".dpad"), el.closest(".dpad"), (p) => drumState[+p.dataset.k]?.loaded, (p, f) => loadDrum(+p.dataset.k, f));
     return;
@@ -2925,6 +2934,7 @@ async function loadDrum(k, path) {
   try { await inv("drum_load", { pad: k, path: f }); } catch (e) { toast(String(e)); }
 }
 function updateDrums(s) {
+  window.seqTick?.(s);
   if (!s.drums) return;
   $$(".dpad").forEach((p) => {
     const k = +p.dataset.k, d = s.drums[k]; drumState[k] = d;

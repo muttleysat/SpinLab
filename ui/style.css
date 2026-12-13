@@ -1961,3 +1961,59 @@ body:not(.view-lib):not(.ultrawide) #drumEdit .de-knobs { grid-template-columns:
 body:not(.view-lib):not(.ultrawide) #drumEdit .knob { width: 36px; height: 36px; }
 #insp[hidden] { display: none; }
 #insp.multi .one { display: none; }
+
+/* ---- SEQUENCER A STEP (scheda SEQ) ---- */
+#seqv { display: none; grid-column: 2; min-width: 0; min-height: 0; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+body.view-seq #seqv { display: flex; }
+body.view-seq #browser { display: none; }
+.sq-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sq-bar label { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .6px; color: var(--dim); }
+.sq-bar select, .sq-bar input[type=number] { height: 26px; font-size: 12px; }
+.sq-bar .sq-bpm input { width: 64px; }
+.sq-bar input[type=range] { width: 90px; }
+.sq-grow { flex: 1; }
+.sq-play { min-width: 96px; height: 30px; font-weight: 700; letter-spacing: .8px; }
+.sq-play.on { background: #1f9d63; border-color: #3ddc97; color: #fff; }
+.sq-stat { font-size: 11px; color: var(--dim); min-width: 190px; }
+.sq-slots { display: flex; gap: 3px; }
+.sq-slots button { min-width: 30px; height: 26px; padding: 0 6px; font-size: 11px; opacity: .6; }
+.sq-slots button.has { opacity: 1; }
+.sq-slots button.on { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; }
+.sq-grid { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.sq-row { display: flex; align-items: stretch; gap: 8px; flex: 1 1 0; min-height: 26px; max-height: 52px; }
+.sq-h { display: flex; align-items: center; gap: 5px; width: 190px; flex: none; }
+.sq-k { width: 16px; font-size: 10px; font-weight: 700; color: var(--accent); text-align: center; }
+.sq-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text); cursor: pointer; }
+.sq-row.mut .sq-n { opacity: .4; }
+.sq-h button { min-width: 22px; height: 20px; padding: 0; font-size: 9px; font-weight: 700; }
+.sq-h .sq-m.on { background: #b3472d; border-color: #e0714f; color: #fff; }
+.sq-h .sq-s.on { background: #c9a227; border-color: #f0cb4a; color: #14101c; }
+.sq-cells { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+.sq-c { display: block; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); cursor: pointer; }
+.sq-c.b { background: color-mix(in srgb, var(--text) 15%, transparent); }
+.sq-c.bar { margin-left: 4px; }
+.sq-c:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.sq-c.on { background: color-mix(in srgb, var(--accent) calc(35% + var(--v, .8) * 65%), #0b0b10); border-color: var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) calc(var(--v, .8) * 55%), transparent); }
+.sq-c.on.acc { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.sq-c.ph { outline: 2px solid #fff; outline-offset: -2px; }
+.sq-row.mut .sq-c.on { opacity: .35; }
+.sq-hint { font-size: 10px; color: var(--dim); }
+
+.sq-h .sq-l { min-width: 22px; height: 20px; padding: 0; font-size: 13px; font-weight: 700; }
+.sq-row:hover .sq-h { outline: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 2px; border-radius: 4px; }
+.sq-h { width: 290px; }
+.sq-h .sq-v { width: 52px; flex: none; height: 14px; }
+.sq-fxbar { padding-top: 2px; border-top: 1px solid var(--line); }
+.sq-fxbar.off label, .sq-fxbar.off select:not(#sqFxKind) { opacity: .45; }
+.sq-fxt { font-size: 10px; letter-spacing: .8px; color: var(--accent); font-weight: 700; }
+.sq-fxon { min-width: 40px; height: 24px; padding: 0 8px; font-size: 11px; font-weight: 700; }
+.sq-fxon.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sq-fxbar input[type=range] { width: 80px; }
+.sq-c.rev::after { content: "◀"; display: grid; place-items: center; height: 100%; font-size: 9px; color: #fff; text-shadow: 0 0 3px #000; line-height: 1; }
+/* indicatore del sequencer in alto, accanto a LIVE e REC */
+#seqInd { display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 26px; border: 1px solid var(--line2); border-radius: 13px; cursor: pointer; font-size: 10px; letter-spacing: 1px; color: var(--dim); }
+#seqInd i { width: 8px; height: 8px; border-radius: 50%; background: #5a5f70; }
+#seqInd.on { color: #fff; border-color: #3ddc97; } #seqInd.on i { background: #3ddc97; box-shadow: 0 0 8px #3ddc97; }
+#seqInd.wait { color: #fff; border-color: #e5b13a; } #seqInd.wait i { background: #e5b13a; animation: armed .45s infinite alternate; }
+.sq-h .sq-g { min-width: 34px; padding: 0 4px; }
+.sq-h .sq-g.on { background: var(--accent); border-color: var(--accent); color: #fff; }

@@ -24,9 +24,10 @@
 <header id="top">
   <div class="brand"><img src="assets/spinlab-mark.svg" width="24" height="24" alt=""><span>SpinLab</span></div>
   <nav id="nav">
-    <button data-nav="lib">LIBRARY</button><button data-nav="mixer" class="on">MIXER</button><button data-nav="rec" title="Finestra della registrazione: formato, qualità del video, cartella e avvio">RECORD</button><button data-nav="settings">SETTINGS</button>
+    <button data-nav="lib">LIBRARY</button><button data-nav="mixer" class="on">MIXER</button><button data-nav="seq" title="SEQUENCER: griglia a step per la batteria, a tempo con i brani che suonano">SEQ</button><button data-nav="rec" title="Finestra della registrazione: formato, qualità del video, cartella e avvio">RECORD</button><button data-nav="settings">SETTINGS</button>
   </nav>
   <div class="topr">
+    <div id="seqInd" class="idle" title="Sequencer: clic per avviarlo o fermarlo"><i></i><b>SEQ</b></div>
     <div id="liveInd" class="idle" title="Diretta: clic per avviarla con le ultime impostazioni (si scelgono in Impostazioni → DIRETTA)"><i></i><b>LIVE</b><span id="liveTime"></span></div>
     <div id="recInd" class="idle" title="Registra con le ultime impostazioni (la prima volta scegli formato e cartella da RECORD). Durante la registrazione: clic per fermarla"><i></i><b>REC</b><span id="recTime">00:00</span></div>
     <div class="cpu" title="Carico del thread audio: sopra il 70% (giallo) l'audio rischia di scattare, sopra il 90% (rosso) scatta"><span>CPU</span><i id="cpuBar"><b></b></i><em id="cpuPct">0%</em></div>
@@ -80,6 +81,8 @@
     <button id="sideGo" type="button">MOSTRA I BRANI ›</button>
     <div id="stemBar" hidden><div class="sbh"><span class="sbn"></span><span class="sbp"></span></div><i><b></b></i></div>
   </aside>
+
+  <section id="seqv"></section>
 
   <div id="browser">
     <div class="searchbar">
@@ -377,6 +380,7 @@ SOFTWARE.</pre></details>
 <script src="history.js"></script>
 <script src="harmonic.js"></script>
 <script src="link.js"></script>
+<script src="seq.js"></script>
 <script src="automix.js"></script>
 <script src="cockpit.js"></script>
 <script src="mobile.js"></script>

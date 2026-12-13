@@ -20,6 +20,7 @@ mod phrases;
 #[path = "midi_stub.rs"]
 mod midi;
 mod recorder;
+mod seq;
 mod preview;
 mod stems;
 mod stream;
@@ -28,7 +29,7 @@ mod video;
 
 use engine::{Mixer, Snapshot, Track, NUM_DECKS, NUM_DRUMS, NUM_PADS};
 use parking_lot::Mutex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use library::{LibTrack, Library, Playlist, TagUpdate};
 use preview::{PreviewState, Previewer};
@@ -830,6 +831,82 @@ async fn drum_cmd(app: State<'_, App>, pad: usize, cmd: String, a: f64) -> Resul
         save_kit(&app.mixer, &app.dir);
     }
     Ok(())
+}
+
+/// Impostazioni e pattern del sequencer a step (l'interfaccia li tiene e li manda tutti insieme a ogni modifica).
+#[derive(Deserialize)]
+struct SeqCfg {
+    len: usize,
+    div: usize,
+    swing: f32,
+    mode: u8,
+    free_bpm: f64,
+    vol: f32,
+    row_vol: Vec<f32>,
+    /// griglia e lunghezza di ogni riga (0 = quelle generali)
+    #[serde(default)]
+    row_div: Vec<usize>,
+    #[serde(default)]
+    row_len: Vec<usize>,
+    /// NUM_DRUMS righe da MAX_STEPS step, una dopo l'altra (velocita' 0..127)
+    pat: Vec<u8>,
+    mute: u32,
+    solo: u32,
+}
+
+#[tauri::command]
+fn seq_set(app: State<'_, App>, cfg: SeqCfg) {
+    let mut m = app.mixer.lock();
+    let q = &mut m.seq;
+    q.len = if matches!(cfg.len, 16 | 32 | 64) { cfg.len } else { 16 };
+    q.div = if matches!(cfg.div, 1 | 2 | 3 | 4 | 6 | 8 | 12) { cfg.div } else { 4 };
+    q.swing = cfg.swing.clamp(0.0, 0.7);
+    q.mode = if matches!(cfg.mode, 0..=4 | 9) { cfg.mode } else { 0 };
+    q.free_bpm = cfg.free_bpm.clamp(20.0, 300.0);
+    q.vol = cfg.vol.clamp(0.0, 1.0);
+    for (r, v) in cfg.row_vol.iter().take(NUM_DRUMS).enumerate() {
+        q.row_vol[r] = v.clamp(0.0, 1.0);
+    }
+    for (r, row) in cfg.pat.chunks(seq::MAX_STEPS).take(NUM_DRUMS).enumerate() {
+        for (k, v) in row.iter().enumerate() {
+            q.pat[r][k] = *v; // il bit 128 e' il reverse dello step
+        }
+    }
+    for r in 0..NUM_DRUMS {
+        let d = cfg.row_div.get(r).copied().unwrap_or(0);
+        q.row_div[r] = if matches!(d, 1 | 2 | 3 | 4 | 6 | 8 | 12) { d } else { 0 };
+        let l = cfg.row_len.get(r).copied().unwrap_or(0);
+        q.row_len[r] = if (1..=seq::MAX_STEPS).contains(&l) { l } else { 0 };
+    }
+    for r in 0..NUM_DRUMS {
+        q.mute[r] = cfg.mute >> r & 1 == 1;
+        q.solo[r] = cfg.solo >> r & 1 == 1;
+    }
+}
+
+/// Mandata effetti della batteria (pad e sequencer): effetto, parametri e quantita' inviata.
+#[tauri::command]
+fn seq_fx_set(app: State<'_, App>, kind: String, on: bool, send: f32, wet: f32, param: f32, param2: f32, param3: f32, div: u32) {
+    let mut m = app.mixer.lock();
+    let f = &mut m.seq_fx;
+    let k = fx::FxKind::from_str(&kind);
+    if k != f.kind {
+        f.reset_state();
+    }
+    f.kind = k;
+    f.on = on;
+    f.wet = wet.clamp(0.0, 1.0);
+    f.param = param.clamp(0.0, 1.0);
+    f.param2 = param2.clamp(0.0, 1.0);
+    f.param3 = param3.clamp(0.0, 1.0);
+    f.div = (div as usize).min(fx::DIVS.len() - 1);
+    m.seq_send = send.clamp(0.0, 1.0);
+}
+
+#[tauri::command]
+fn seq_run(app: State<'_, App>, on: bool) {
+    let mut m = app.mixer.lock();
+    if on { m.seq.start() } else { m.seq.stop() }
 }
 
 /// salva note MIDI e impostazioni dopo un apprendimento
@@ -2100,7 +2177,7 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
-            drum_load, drum_cmd, drum_save, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
+            drum_load, drum_cmd, drum_save, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .run(tauri::generate_context!())

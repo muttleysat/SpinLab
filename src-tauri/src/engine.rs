@@ -1317,6 +1317,8 @@ struct DVoice {
     age: u32,
     /// discesa dell'inviluppo per campione mentre la voce si spegne
     fall: f32,
+    /// suona al contrario (il pad lo e' di suo, oppure il singolo colpo del sequencer lo chiede): deciso quando parte il colpo
+    rev: bool,
 }
 
 pub struct DrumPad {
@@ -1397,12 +1399,12 @@ impl DrumPad {
         }
     }
     /// Fa partire una voce; le precedenti sfumano in pochi ms (come una drum machine: la ripetizione taglia la coda).
-    fn start(&mut self, vel: f32, sr: u32) {
+    fn start(&mut self, vel: f32, sr: u32, flip: bool) {
         self.release_all(sr);
         self.at = 0.0;
         self.at_s = 0.0;
         let slot = self.voices.iter().position(|v| !v.active).unwrap_or(0);
-        self.voices[slot] = DVoice { pos: 0.0, active: true, releasing: false, env: 0.0, gain: vel, age: 0, fall: 0.0 };
+        self.voices[slot] = DVoice { pos: 0.0, active: true, releasing: false, env: 0.0, gain: vel, age: 0, fall: 0.0, rev: self.reverse ^ flip };
     }
     fn render(&mut self, out: &mut [f32], sr: u32, vol: f32) {
         let Some(data) = self.data.clone() else { return };
@@ -1412,7 +1414,6 @@ impl DrumPad {
         let att = (self.attack.max(0.001) * sr as f32).max(1.0);
         let dec = self.decay.max(0.0) * sr as f32;
         let sus = self.sustain.clamp(0.0, 1.0);
-        let rev = self.reverse;
         let g0 = self.gain * vol;
         // la pressione cambia in modo graduale (circa 10 ms) per non fare scalini nel suono
         let frames = (out.len() / 2).max(1);
@@ -1432,7 +1433,7 @@ impl DrumPad {
                     break;
                 }
                 // al contrario si legge dalla fine verso l'inizio
-                let p = if rev { (total - 2) as f64 - v.pos } else { v.pos };
+                let p = if v.rev { (total - 2) as f64 - v.pos } else { v.pos };
                 let ip = p.max(0.0) as usize;
                 let t = (p - ip as f64).max(0.0) as f32;
                 let l = data[ip * 2] + (data[ip * 2 + 2] - data[ip * 2]) * t;
@@ -1497,6 +1498,15 @@ pub struct Mixer {
     pub drums: [DrumPad; NUM_DRUMS],
     pub drum_vol: f32,
     pub drum_notes: [u8; NUM_DRUMS],
+    /// sequencer a step della batteria
+    pub seq: crate::seq::Sequencer,
+    seq_hits: Vec<crate::seq::Hit>,
+    /// mandata effetti della batteria (pad e sequencer): bus separato, un effetto proprio e la quantita' inviata
+    pub seq_fx: Fx,
+    pub seq_send: f32,
+    drum_buf: Vec<f32>,
+    send_buf: Vec<f32>,
+    send_dry: Vec<f32>,
     pub learn: Option<usize>,
     pub last_note: i16,
     pub note_seq: u32,
@@ -1531,6 +1541,13 @@ impl Mixer {
             drums: Default::default(),
             drum_vol: 0.9,
             drum_notes: std::array::from_fn(|i| 36 + i as u8),
+            seq: Default::default(),
+            seq_hits: Vec::new(),
+            seq_fx: Fx::new(sr as f32),
+            seq_send: 0.0,
+            drum_buf: Vec::new(),
+            send_buf: Vec::new(),
+            send_dry: Vec::new(),
             learn: None,
             last_note: -1,
             note_seq: 0,
@@ -1580,10 +1597,42 @@ impl Mixer {
             if !p.playing && !p.armed { continue; }
             p.render(out, sr, vol, sync_on, refs[i / PADS_PER_DECK]);
         }
+        // sequencer: tempo e fase dal deck guida (AUTO), da un deck scelto o liberi; i colpi partono al campione giusto del blocco
+        let rf = match self.seq.mode { 0 => self.beat_reference(), n @ 1..=4 => self.deck_reference(n as usize - 1), _ => None };
+        let mut hits = std::mem::take(&mut self.seq_hits);
+        self.seq.block(out.len() / 2, sr, rf, &mut hits);
         let dv = self.drum_vol;
-        for p in self.drums.iter_mut() {
-            if p.data.is_some() { p.render(out, sr, dv); }
+        // la batteria (pad e sequencer) suona in un bus a parte: cosi' una parte puo' andare all'effetto (mandata) senza toccare il resto
+        let mut db = std::mem::take(&mut self.drum_buf);
+        db.clear();
+        db.resize(out.len(), 0.0);
+        let mut at = 0usize;
+        for &(off, row, vel, flip) in hits.iter() {
+            if off > at {
+                for p in self.drums.iter_mut() { if p.data.is_some() { p.render(&mut db[at * 2..off * 2], sr, dv); } }
+                at = off;
+            }
+            self.drum_trigger_flip(row, vel, flip);
         }
+        for p in self.drums.iter_mut() { if p.data.is_some() { p.render(&mut db[at * 2..], sr, dv); } }
+        self.seq_hits = hits;
+        for (o, d) in out.iter_mut().zip(db.iter()) { *o += *d; }
+        if self.seq_fx.on && self.seq_send > 0.001 && self.seq_fx.kind != crate::fx::FxKind::Filter {
+            // mandata: all'effetto va il bus moltiplicato per la quantita', al master torna solo il suono effettato (l'originale e' gia' nel master)
+            let mut sb = std::mem::take(&mut self.send_buf);
+            let mut dry = std::mem::take(&mut self.send_dry);
+            let g = self.seq_send.clamp(0.0, 1.0);
+            sb.clear();
+            sb.extend(db.iter().map(|v| v * g));
+            dry.clear();
+            dry.extend_from_slice(&sb);
+            let bpm = self.seq.bpm_now.max(20.0);
+            self.seq_fx.process(&mut sb, (60.0 / bpm) as f32, self.seq.beat_pos());
+            for ((o, w), d) in out.iter_mut().zip(sb.iter()).zip(dry.iter()) { *o += *w - *d; }
+            self.send_buf = sb;
+            self.send_dry = dry;
+        }
+        self.drum_buf = db;
         let (mut pl, mut pr) = (0f32, 0f32);
         for f in out.chunks_exact_mut(2) {
             for (c, v) in f.iter_mut().enumerate() {
@@ -1650,6 +1699,11 @@ impl Mixer {
                 p.data = Some(Arc::new(crate::decode::resample_stereo(&d, old, new_sr)));
             }
         }
+        // l'effetto della mandata si rifa' alla nuova frequenza tenendo le impostazioni
+        let mut nf = Fx::new(new_sr as f32);
+        let o = &self.seq_fx;
+        nf.kind = o.kind; nf.on = o.on; nf.wet = o.wet; nf.param = o.param; nf.param2 = o.param2; nf.param3 = o.param3; nf.wfilt = o.wfilt; nf.div = o.div; nf.feel = o.feel;
+        self.seq_fx = nf;
         self.sr = new_sr;
         self.cue_bus.set_sr(new_sr);
         self.scratch.clear();
@@ -1657,6 +1711,10 @@ impl Mixer {
 
     /// Un pad della batteria: `vel` 0..1.
     pub fn drum_trigger(&mut self, i: usize, vel: f32) {
+        self.drum_trigger_flip(i, vel, false)
+    }
+    /// Come `drum_trigger`; con `flip` il colpo suona al contrario rispetto all'impostazione del pad (step con reverse del sequencer).
+    pub fn drum_trigger_flip(&mut self, i: usize, vel: f32, flip: bool) {
         if i >= NUM_DRUMS || self.drums[i].data.is_none() { return; }
         let sr = self.sr;
         let g = self.drums[i].group;
@@ -1665,7 +1723,7 @@ impl Mixer {
                 if j != i && p.group == g { p.release_all(sr); }
             }
         }
-        self.drums[i].start(vel.clamp(0.05, 1.0), sr);
+        self.drums[i].start(vel.clamp(0.05, 1.0), sr, flip);
     }
     pub fn drum_release(&mut self, i: usize) {
         let sr = self.sr;
@@ -1947,6 +2005,7 @@ impl Mixer {
             pad_sync: self.pad_sync,
             drums: self.drums.iter().enumerate().map(|(i, p)| DrumState { name: p.name.clone(), loaded: p.data.is_some(), playing: p.playing(), gain: p.gain, tune: p.tune, group: p.group, gate: p.gate, note: self.drum_notes[i], at_mode: p.at_mode, at: p.at, adsr: [p.attack, p.decay, p.sustain, p.release], reverse: p.reverse }).collect(),
             drum_vol: self.drum_vol,
+            seq: SeqState { running: self.seq.running, armed: self.seq.armed, step: self.seq.step_now, row_step: self.seq.row_step.to_vec(), bpm: self.seq.bpm_now, following: self.seq.following },
             rec_on: self.rec.is_some(),
             rec_secs: self.rec.as_ref().map_or(0.0, |r| r.frames.load(std::sync::atomic::Ordering::Relaxed) as f64 / self.sr.max(1) as f64),
             rec_dropped: self.rec.as_ref().map_or(0, |r| r.dropped.load(std::sync::atomic::Ordering::Relaxed)),
@@ -2071,6 +2130,7 @@ pub struct Snapshot {
     pub pad_sync: bool,
     pub drums: Vec<DrumState>,
     pub drum_vol: f32,
+    pub seq: SeqState,
     pub rec_on: bool,
     pub rec_secs: f64,
     pub rec_dropped: u64,
@@ -2079,6 +2139,16 @@ pub struct Snapshot {
     pub note_seq: u32,
     /// posizione del crossfader (0..1): serve anche alla miscela video
     pub crossfader: f32,
+}
+
+#[derive(Serialize)]
+pub struct SeqState {
+    pub running: bool,
+    pub armed: bool,
+    pub step: i32,
+    pub row_step: Vec<i32>,
+    pub bpm: f64,
+    pub following: bool,
 }
 
 #[derive(Serialize)]
@@ -2940,6 +3010,66 @@ mod tests {
             if e > 2.0 { e -= 4.0 } else if e < -2.0 { e += 4.0 }
             assert!(e.abs() < 0.05, "pad {k} fuori dal deck {k}: {e}");
         }
+    }
+
+    /// sequencer: nel mixer vero il colpo del pad parte al campione giusto (non a un blocco di distanza) e segue il tempo
+    #[test]
+    fn sequencer_hits_land_on_the_step_inside_the_block() {
+        let sr = 48000u32;
+        let mut m = Mixer::new(sr);
+        let mut data = vec![0f32; sr as usize];
+        for k in 0..2000 { data[k * 2] = 0.9; data[k * 2 + 1] = 0.9; }
+        m.drums[0].load("click".into(), String::new(), data);
+        m.seq.free_bpm = 120.0; // semicroma = 0,125 s
+        m.seq.pat[0][4] = 127; // al secondo battito = 0,5 s
+        m.seq.start();
+        let blk = 1000usize; // un blocco non multiplo del passo
+        let mut buf = vec![0f32; blk * 2];
+        let mut first: Option<usize> = None;
+        for b in 0..40 {
+            m.render(&mut buf);
+            if first.is_none() {
+                if let Some(k) = buf.chunks_exact(2).position(|f| f[0].abs() > 0.01) { first = Some(b * blk + k); }
+            }
+        }
+        let t = first.expect("il colpo deve suonare") as f64 / sr as f64;
+        assert!((t - 0.5).abs() < 0.002, "colpo a {t} s, atteso 0,5 s (un blocco = 21 ms)");
+        assert!(m.seq.step_now >= 0 && m.seq.running);
+        m.seq.stop();
+        assert_eq!(m.seq.step_now, -1);
+    }
+
+    /// sequencer: uno step con reverse suona il campione al contrario; la mandata effetti aggiunge la coda dell'eco senza toccare il suono secco
+    #[test]
+    fn sequencer_step_reverse_and_fx_send() {
+        let sr = 48000u32;
+        let rms = |b: &[f32]| (b.iter().map(|v| v * v).sum::<f32>() / b.len() as f32).sqrt();
+        let click = || { let mut d = vec![0f32; sr as usize * 2]; for k in 0..2000 { d[k * 2] = 0.9; d[k * 2 + 1] = 0.9; } d };
+        // reverse: il colpo e' all'inizio del campione, al contrario arriva dopo quasi un secondo
+        let mut m = Mixer::new(sr);
+        m.drums[0].load("click".into(), String::new(), click());
+        m.seq.free_bpm = 120.0;
+        m.seq.pat[0][0] = 127 | 128;
+        m.seq.start();
+        let mut buf = vec![0f32; 960 * 2];
+        let mut early = 0f32; let mut late = 0f32;
+        for b in 0..60 { m.render(&mut buf); let r = rms(&buf); if b < 30 { early = early.max(r) } else { late = late.max(r) } }
+        assert!(early < 1e-4 && late > 0.05, "reverse: presto {early}, dopo {late}");
+        // mandata: con l'eco acceso la coda continua dopo che il campione secco e' finito
+        let mut tail = [0f32; 2];
+        for (k, send) in [0.0f32, 1.0].into_iter().enumerate() {
+            let mut m = Mixer::new(sr);
+            m.drums[0].load("click".into(), String::new(), click());
+            m.seq.free_bpm = 120.0;
+            m.seq.pat[0][0] = 127;
+            m.seq_fx.kind = crate::fx::FxKind::Echo;
+            m.seq_fx.on = true;
+            m.seq_fx.wet = 1.0;
+            m.seq_send = send;
+            m.seq.start();
+            for b in 0..60 { m.render(&mut buf); if b >= 12 { tail[k] = tail[k].max(rms(&buf)); } }
+        }
+        assert!(tail[0] < 1e-4 && tail[1] > 0.005, "la coda dell'eco c'e' solo con la mandata: {tail:?}");
     }
 
     /// batteria: l'inviluppo ADSR scende al sostegno dopo il decadimento e, in modo gate, si spegne nel tempo di rilascio;
