@@ -624,6 +624,48 @@ impl Live {
         first.or_else(|| (0..self.n).find(|&j| g.segs[j].is_none()))
     }
 
+    /// Gli stem (a volume pieno) dei frame del segmento `j`, alla frequenza del deck: (primo frame del deck, 4 stem interleaved).
+    /// Serve a Z-MIX in tempo reale; i tratti coperti da due segmenti sono la loro media pesata, come per la vista normale.
+    pub fn z_region(&self, j: usize) -> Option<(usize, [Vec<i16>; 4])> {
+        let g = self.inner.lock();
+        g.segs.get(j)?.as_ref()?;
+        let (a, b) = (j * STRIDE, (j * STRIDE + SEG).min(self.frames));
+        let mut st: [Vec<f32>; 4] = [0; 4].map(|_| vec![0f32; (b - a) * 2]);
+        for f in a..b {
+            let jh = (f / STRIDE).min(self.n - 1);
+            let mut wsum = 0f32;
+            let mut acc = [[0f32; 2]; 4];
+            for jj in [jh.wrapping_sub(1), jh] {
+                if jj >= self.n || f < jj * STRIDE || f >= jj * STRIDE + SEG {
+                    continue;
+                }
+                let Some(seg) = g.segs[jj].as_ref() else { continue };
+                let i = f - jj * STRIDE;
+                if i * 2 + 1 >= seg.st[0].len() {
+                    continue;
+                }
+                let w = weight(jj, self.n, i);
+                for s in 0..4 {
+                    acc[s][0] += seg.st[s][i * 2] as f32 * w;
+                    acc[s][1] += seg.st[s][i * 2 + 1] as f32 * w;
+                }
+                wsum += w;
+            }
+            if wsum > 1e-6 {
+                for s in 0..4 {
+                    st[s][(f - a) * 2] = acc[s][0] / (wsum * 32767.0);
+                    st[s][(f - a) * 2 + 1] = acc[s][1] / (wsum * 32767.0);
+                }
+            }
+        }
+        drop(g);
+        if self.sr == SR {
+            return Some((a, st.map(|v| v.iter().map(|x| to_i16(*x)).collect())));
+        }
+        let a_out = (a as f64 * self.sr as f64 / SR as f64).round() as usize;
+        Some((a_out, st.map(|v| crate::decode::resample_stereo(&v, SR, self.sr).iter().map(|x| to_i16(*x)).collect())))
+    }
+
     /// ricalcola `mixed` per i frame [a, b) con gli stem della maschera
     fn fill(&self, g: &mut LiveInner, a: usize, b: usize) {
         let gains = self.gains();
@@ -824,6 +866,10 @@ pub struct Callbacks {
     pub busy: Box<dyn Fn() -> bool + Send + Sync>,
     /// separazione completa di un brano (salvata in cache)
     pub finished: Box<dyn Fn(&str, bool) + Send + Sync>,
+    /// Z-MIX in tempo reale: il deck vuole gli stem a pezzi? (deck, percorso)
+    pub zwant: Box<dyn Fn(usize, &str) -> bool + Send + Sync>,
+    /// consegna al deck gli stem di una regione: deck, percorso, primo frame, 4 stem
+    pub zfeed: Box<dyn Fn(usize, &str, usize, [Vec<i16>; 4]) + Send + Sync>,
 }
 
 impl Hub {
@@ -909,6 +955,11 @@ impl Hub {
                             continue;
                         }
                         live.on_segment(j, out, &*cb.publish);
+                        if (cb.zwant)(live.deck, &live.path) {
+                            if let Some((a, data)) = live.z_region(j) {
+                                (cb.zfeed)(live.deck, &live.path, a, data);
+                            }
+                        }
                         // pausa dopo un segmento in anticipo, proporzionale al suo tempo (vedi pace::factor); un nuovo brano o
                         // un deck che parte la interrompono (wake)
                         if let Some(rest) = pace::rest(urgent, factor, t_seg.elapsed()) {
@@ -1352,6 +1403,8 @@ mod tests {
             progress: Box::new(|_, _, pct, gpu| println!("{pct}% gpu={gpu}")),
             busy: Box::new(|| false),
             finished: Box::new(move |_, ok| { println!("finito ok={ok}"); d2.store(true, Ordering::SeqCst); }),
+            zwant: Box::new(|_, _| false),
+            zfeed: Box::new(|_, _, _, _| {}),
         });
         live.set_gains(mask_gains(8), &|_, _, _, _| true);
         for _ in 0..600 {
@@ -1406,5 +1459,21 @@ mod peaks_tests {
         let (b1, q) = stem_peaks(&d[SR as usize..], SR as usize / 2);
         assert_eq!(b1, WAVE_RATE / 2);
         assert!(q.iter().all(|&v| v > 200 || v == 0));
+    }
+
+    /// Z-MIX in tempo reale: gli stem di un segmento pronto escono a volume pieno, un segmento mancante no
+    #[test]
+    fn live_z_region_gives_full_volume_stems() {
+        let frames = STRIDE * 2 + OVERLAP + 5000;
+        let mix44 = vec![0.25f32; frames * 2];
+        let live = Live::new("x", 0, mix44.clone(), SR, Arc::new(mix44));
+        let publish: Box<PublishFn> = Box::new(|_, _, _, _| true);
+        let mk = |v: f32, o: f32, len: usize| SegOut { st: [vec![to_i16(o); len * 2], vec![to_i16(o); len * 2], vec![to_i16(o); len * 2], vec![to_i16(v); len * 2]] };
+        assert!(live.z_region(0).is_none());
+        live.on_segment(0, mk(0.5, 0.1, SEG), &*publish);
+        let (a, st) = live.z_region(0).unwrap();
+        assert_eq!(a, 0);
+        assert!((st[3][2000] as f32 / 32767.0 - 0.5).abs() < 0.01 && (st[0][2000] as f32 / 32767.0 - 0.1).abs() < 0.01);
+        assert!(live.z_region(1).is_none());
     }
 }

@@ -757,26 +757,64 @@ struct KitPad {
     note: u8,
     #[serde(default = "default_at_mode")]
     at_mode: u8,
+    /// inviluppo ADSR e direzione (vecchi file: valori iniziali)
+    #[serde(default)]
+    adsr: Option<[f32; 4]>,
+    #[serde(default)]
+    reverse: bool,
 }
 
 fn default_at_mode() -> u8 { 1 }
 
-/// Salva le note MIDI assegnate ai pad. I campioni NON si ricordano: ad ogni avvio la batteria parte vuota.
+/// Salva il kit: campioni (percorso del file), impostazioni di ogni pad e note MIDI, cosi' all'avvio la batteria e' come l'hai lasciata
+/// e il pattern del sequencer ritrova i suoi suoni.
 fn save_kit(mixer: &Arc<Mutex<Mixer>>, dir: &std::path::Path) {
     let kit: Vec<KitPad> = {
         let m = mixer.lock();
-        (0..NUM_DRUMS).map(|i| KitPad { path: String::new(), gain: 1.0, tune: 0.0, group: 0, gate: false, note: m.drum_notes[i], at_mode: m.drums[i].at_mode }).collect()
+        (0..NUM_DRUMS)
+            .map(|i| {
+                let d = &m.drums[i];
+                KitPad {
+                    path: if d.data.is_some() { d.path.clone() } else { String::new() },
+                    gain: d.gain,
+                    tune: d.tune,
+                    group: d.group,
+                    gate: d.gate,
+                    note: m.drum_notes[i],
+                    at_mode: d.at_mode,
+                    adsr: Some([d.attack, d.decay, d.sustain, d.release]),
+                    reverse: d.reverse,
+                }
+            })
+            .collect()
     };
     let _ = std::fs::write(dir.join("drums.json"), serde_json::to_string_pretty(&kit).unwrap_or_default());
 }
 
-/// All'avvio ricarica solo le note MIDI (anche da vecchi file che contenevano i percorsi dei campioni, ignorati).
+/// All'avvio ricarica note MIDI, impostazioni e campioni (quelli il cui file non esiste piu' restano vuoti).
 fn load_kit(mixer: &Arc<Mutex<Mixer>>, dir: &std::path::Path) {
     let Some(kit) = std::fs::read_to_string(dir.join("drums.json")).ok().and_then(|t| serde_json::from_str::<Vec<KitPad>>(&t).ok()) else { return };
-    let mut m = mixer.lock();
+    let sr = mixer.lock().sr;
     for (i, k) in kit.into_iter().enumerate().take(NUM_DRUMS) {
+        let data = if !k.path.is_empty() && std::path::Path::new(&k.path).is_file() { decode::decode_file(&k.path, sr).ok() } else { None };
+        let mut m = mixer.lock();
         m.drum_notes[i] = k.note;
-        m.drums[i].at_mode = k.at_mode & 3;
+        let d = &mut m.drums[i];
+        d.at_mode = k.at_mode & 3;
+        if let Some(data) = data.filter(|d| d.len() as f64 / 2.0 / (sr as f64) <= 30.0) {
+            d.load(file_title(&k.path), k.path.clone(), data);
+            d.gain = k.gain.clamp(0.0, 1.5);
+            d.tune = k.tune.clamp(-24.0, 24.0);
+            d.group = k.group.min(8);
+            d.gate = k.gate;
+            d.reverse = k.reverse;
+            if let Some([a, de, su, re]) = k.adsr {
+                d.attack = a.clamp(0.001, 2.0);
+                d.decay = de.clamp(0.0, 4.0);
+                d.sustain = su.clamp(0.0, 1.0);
+                d.release = re.clamp(0.004, 4.0);
+            }
+        }
     }
 }
 
@@ -1624,6 +1662,95 @@ fn stems_auto(app: State<'_, App>, hub: State<'_, Arc<stems::Hub>>, on: bool) {
     }
 }
 
+/// Z-MIX acceso o spento: con Z-MIX il crossfader muove gli stem dei due lati (serve che i brani abbiano gli stem gia' preparati).
+#[tauri::command]
+fn zmix_set(app: State<'_, App>, on: bool) {
+    app.mixer.lock().zmix = on;
+}
+
+/// Consegna a un deck in Z-MIX gli stem di una regione appena separata (a pezzi, perche' il mixer resti libero per l'audio).
+fn z_feed(mixer: &Arc<Mutex<Mixer>>, deck: usize, path: &str, a: usize, data: [Vec<i16>; 4]) {
+    const CHUNK: usize = 16384;
+    let n = data[0].len() / 2;
+    let mut off = 0;
+    while off < n {
+        let e = (off + CHUNK).min(n);
+        {
+            let mut m = mixer.lock();
+            let Some(z) = m.decks[deck].z_for(path) else { return };
+            z.feed(a + off, [0, 1, 2, 3].map(|s| &data[s][off * 2..e * 2]));
+        }
+        off = e;
+    }
+    if let Some(z) = mixer.lock().decks[deck].z_for(path) {
+        z.mark_ready(a, n);
+    }
+}
+
+/// Stile della transizione di Z-MIX: 0 classica, 1 bass swap, 2 batteria prima, 3 voce libera, 4 taglio sulla frase.
+#[tauri::command]
+fn zmix_style(app: State<'_, App>, style: u8) {
+    app.mixer.lock().zmix_style = style.min(4);
+}
+
+/// Prepara gli stem di un deck per lo Z-MIX. Ritorna false se il brano non ha gli stem in cache (allora il deck usa il crossfader normale).
+#[tauri::command]
+async fn zmix_prepare(app: State<'_, App>, hub: State<'_, Arc<stems::Hub>>, deck: usize) -> Result<bool, String> {
+    if deck >= NUM_DECKS {
+        return Err("deck non valido".into());
+    }
+    let (path, sr, frames) = {
+        let m = app.mixer.lock();
+        let Some(t) = m.decks[deck].track.clone() else { return Ok(false) };
+        if m.decks[deck].z.as_ref().map_or(false, |z| z.path == t.path) {
+            return Ok(true);
+        }
+        (t.path.clone(), m.sr, t.frames())
+    };
+    let (mixer, hubc, dir) = (app.mixer.clone(), hub.inner().clone(), app.dir.clone());
+    tauri::async_runtime::spawn_blocking(move || -> Result<bool, String> {
+        let cached = hubc.cached[deck].lock().clone();
+        let st = match cached {
+            Some((p, st)) if p == path => st,
+            _ => {
+                let Some(file) = stems::find_cached(&dir, &path) else {
+                    // niente stem su disco: si separa in tempo reale e i pezzi pronti entrano man mano (altrove suona il brano intero)
+                    if !realtime_ok() {
+                        return Ok(false);
+                    }
+                    let live = stems_live(&mixer, &hubc, deck)?;
+                    {
+                        let mut m = mixer.lock();
+                        if m.decks[deck].track.as_ref().map(|t| t.path.as_str()) != Some(path.as_str()) {
+                            return Ok(false);
+                        }
+                        m.decks[deck].z = Some(engine::ZStems::new_live(path.clone(), frames));
+                    }
+                    for j in 0..live.n {
+                        if let Some((a, data)) = live.z_region(j) {
+                            z_feed(&mixer, deck, &path, a, data);
+                        }
+                    }
+                    hubc.wake();
+                    return Ok(true);
+                };
+                let st = Arc::new(stems::load(&file)?);
+                *hubc.cached[deck].lock() = Some((path.clone(), st.clone()));
+                st
+            }
+        };
+        let z = engine::ZStems::new(path.clone(), st, sr, frames);
+        let mut m = mixer.lock();
+        if m.decks[deck].track.as_ref().map(|t| t.path.as_str()) == Some(path.as_str()) {
+            m.decks[deck].z = Some(z);
+            return Ok(true);
+        }
+        Ok(false)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Sceglie gli stem ascoltati su un deck: un volume per stem (batteria, basso, altro, voce); tutti a 1 = brano intero.
 /// Il cambio e' immediato: gli stem gia' separati entrano subito, il resto si separa partendo dalla testina.
 #[tauri::command]
@@ -2136,18 +2263,20 @@ pub fn run() {
             app.manage(Arc::new(lib));
             {
                 let mx = app.state::<App>().mixer.clone();
-                let (mx2, mx3, h) = (mx.clone(), mx.clone(), app.handle().clone());
+                let (mx2, mx3, mx4, mx5, h) = (mx.clone(), mx.clone(), mx.clone(), mx.clone(), app.handle().clone());
                 let (h2, h3) = (h.clone(), h.clone());
                 hub.spawn(dir.clone(), stems::Callbacks {
                     publish: Box::new(stem_publish(mx)),
                     deck_pos: Box::new(move |d| {
                         let m = mx2.lock();
                         let dk = &m.decks[d];
-                        dk.track.as_ref().map(|_| (dk.pos_sec(), dk.playing, dk.stems_active()))
+                        dk.track.as_ref().map(|_| (dk.pos_sec(), dk.playing, dk.stems_active() || dk.z_on))
                     }),
                     progress: Box::new(move |_, path, pct, gpu| { let _ = h2.emit("stems-progress", (path.to_string(), pct, gpu)); }),
                     busy: Box::new(|| LOADING.load(std::sync::atomic::Ordering::SeqCst) > 0),
                     finished: Box::new(move |path, ok| { let _ = h3.emit("stems-ready", (path.to_string(), ok)); }),
+                    zwant: Box::new(move |d, path| mx4.lock().decks[d].z.as_ref().map_or(false, |z| z.path == path && z.is_live())),
+                    zfeed: Box::new(move |d, path, a, data| z_feed(&mx5, d, path, a, data)),
                 });
                 let _ = &mx3;
                 // il modello si carica subito in background: al primo uso degli stem e' gia' pronto
@@ -2177,7 +2306,7 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
-            drum_load, drum_cmd, drum_save, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
+            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .run(tauri::generate_context!())

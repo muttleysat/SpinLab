@@ -127,6 +127,161 @@ pub fn cubic(p: &[f32], i: isize, t: f32, c: usize, frames: usize) -> f32 {
     b + 0.5 * t * (cc - a + t * (2.0 * a - 5.0 * b + 4.0 * cc - d + t * (3.0 * (b - cc) + d - a)))
 }
 
+/// Z-MIX: gli stem del brano mescolati in tempo reale (un volume per stem, che cambia anche durante la riproduzione).
+/// Il buffer `buf` ha lo stesso formato del brano; a ogni blocco si rimescola solo la finestra intorno alla testina.
+pub struct ZStems {
+    pub path: String,
+    src: ZSrc,
+    buf: Arc<Vec<f32>>,
+    /// volumi applicati all'ultimo blocco (None finche' non c'e' il primo: parte direttamente dal valore richiesto, senza rampa)
+    cur: Option<[f32; 4]>,
+    /// separazione in tempo reale: quali tratti (ZCH frame) hanno gia' gli stem; altrove suona il brano originale. None = tutto pronto
+    ready: Option<Vec<bool>>,
+}
+
+/// dimensione dei tratti di `ready`, in frame
+const ZCH: usize = 2048;
+
+enum ZSrc {
+    Shared(Arc<crate::stems::Stems>),
+    Own([Vec<i16>; 4]),
+}
+
+impl ZStems {
+    /// `sr` = frequenza del motore: se diversa da quella degli stem, si ricampionano una volta sola (serve un thread a parte).
+    pub fn new(path: String, st: Arc<crate::stems::Stems>, sr: u32, frames: usize) -> ZStems {
+        let src = if sr == crate::stems::SR {
+            ZSrc::Shared(st)
+        } else {
+            let mut own: [Vec<i16>; 4] = Default::default();
+            for s in 0..4 {
+                let f: Vec<f32> = st.data[s].iter().map(|v| *v as f32 / 32767.0).collect();
+                let r = crate::decode::resample_stereo(&f, crate::stems::SR, sr);
+                own[s] = r.iter().map(|v| (v.clamp(-1.0, 1.0) * 32767.0).round() as i16).collect();
+            }
+            ZSrc::Own(own)
+        };
+        ZStems { path, src, buf: Arc::new(vec![0.0; frames * 2]), cur: None, ready: None }
+    }
+
+    /// Stem che arrivano a pezzi dalla separazione in tempo reale (alla frequenza del motore): all'inizio e' tutto da separare.
+    pub fn new_live(path: String, frames: usize) -> ZStems {
+        let own: [Vec<i16>; 4] = [0; 4].map(|_| vec![0i16; frames * 2]);
+        ZStems { path, src: ZSrc::Own(own), buf: Arc::new(vec![0.0; frames * 2]), cur: None, ready: Some(vec![false; frames / ZCH + 2]) }
+    }
+
+    pub fn is_live(&self) -> bool {
+        self.ready.is_some()
+    }
+
+    /// copia un pezzo di stem (frame da `a`); chiamare `mark_ready` quando la regione e' completa
+    pub fn feed(&mut self, a: usize, data: [&[i16]; 4]) {
+        if let ZSrc::Own(o) = &mut self.src {
+            for s in 0..4 {
+                let (lo, hi) = (a * 2, (a * 2 + data[s].len()).min(o[s].len()));
+                if lo < hi {
+                    o[s][lo..hi].copy_from_slice(&data[s][..hi - lo]);
+                }
+            }
+        }
+    }
+
+    /// i frame `a..a+n` hanno gli stem: i tratti interamente coperti diventano pronti
+    pub fn mark_ready(&mut self, a: usize, n: usize) {
+        let total = self.buf.len() / 2;
+        if let Some(r) = self.ready.as_mut() {
+            let (first, last) = ((a + ZCH - 1) / ZCH, (a + n) / ZCH);
+            for c in first..last.min(r.len()) {
+                r[c] = true;
+            }
+            // l'ultimo tratto, piu' corto, e' pronto se la regione arriva alla fine del brano
+            if a + n >= total {
+                for c in total / ZCH..r.len() {
+                    r[c] = true;
+                }
+            }
+        }
+    }
+
+    fn stem(&self, s: usize) -> &[i16] {
+        match &self.src {
+            ZSrc::Shared(st) => &st.data[s],
+            ZSrc::Own(o) => &o[s],
+        }
+    }
+
+    /// Rimescola i frame `lo..hi` con i volumi `to`; nel tratto `ramp` (frame) il volume passa da `from` a `to` senza scalini.
+    fn mix_window(&mut self, lo: usize, hi: usize, from: [f32; 4], to: [f32; 4], ramp: (usize, usize), orig: &[f32]) {
+        let hi = hi.min(self.buf.len() / 2);
+        if lo >= hi {
+            return;
+        }
+        // il buffer e' di proprieta' del deck: se qualcun altro lo sta ancora leggendo si salta il blocco
+        let mut buf = std::mem::take(&mut self.buf);
+        let stems: [&[i16]; 4] = [self.stem(0), self.stem(1), self.stem(2), self.stem(3)];
+        let lim = stems.iter().map(|s| s.len() / 2).min().unwrap_or(0);
+        let ready = self.ready.as_deref();
+        if let Some(b) = Arc::get_mut(&mut buf) {
+            let (r0, r1) = (ramp.0 as f32, (ramp.1.max(ramp.0 + 1)) as f32);
+            for f in lo..hi {
+                let t = ((f as f32 - r0) / (r1 - r0)).clamp(0.0, 1.0);
+                let (mut l, mut r) = (0.0f32, 0.0f32);
+                if ready.map_or(false, |rd| !rd.get(f / ZCH).copied().unwrap_or(false)) {
+                    // stem non ancora separati: suona il brano originale, con il volume medio dei quattro stem
+                    if f * 2 + 1 < orig.len() {
+                        let g = (0..4).map(|s| from[s] + (to[s] - from[s]) * t).sum::<f32>() / 4.0;
+                        l = orig[f * 2] * g;
+                        r = orig[f * 2 + 1] * g;
+                    }
+                } else if f < lim {
+                    for s in 0..4 {
+                        let g = (from[s] + (to[s] - from[s]) * t) / 32767.0;
+                        if g != 0.0 {
+                            l += stems[s][f * 2] as f32 * g;
+                            r += stems[s][f * 2 + 1] as f32 * g;
+                        }
+                    }
+                }
+                b[f * 2] = l;
+                b[f * 2 + 1] = r;
+            }
+        }
+        drop(stems);
+        self.buf = buf;
+    }
+}
+
+/// Volumi degli stem di un deck in Z-MIX: `assign` 0 = lato A (esce), 1 = lato B (entra), `x` = crossfader 0..1,
+/// `bass_b` = il basso (o tutto, nello stile «taglio») e' gia' passato al lato B: il cambio avviene sul battito.
+/// `style`: 0 classica, 1 bass swap, 2 batteria prima, 3 voce libera, 4 taglio sulla frase.
+pub fn zmix_gains(assign: u8, x: f32, bass_b: bool, style: u8) -> [f32; 4] {
+    let ramp = |a: f32, b: f32| ((x - a) / (b - a)).clamp(0.0, 1.0);
+    let (b_in, a_in) = (bass_b as u8 as f32, !bass_b as u8 as f32);
+    // ordine degli stem: batteria, basso, melodia (altro), voce
+    if assign == 1 {
+        match style {
+            // i due brani suonano insieme e a meta' si scambiano solo i bassi
+            1 => [ramp(0.0, 0.15), b_in, ramp(0.0, 0.15), ramp(0.0, 0.15)],
+            // entra solo la batteria, il resto arriva dopo
+            2 => [ramp(0.0, 0.1), b_in, ramp(0.6, 0.85), ramp(0.6, 0.85)],
+            // gli strumentali sfumano, le voci non si sovrappongono
+            3 => [ramp(0.2, 0.6), b_in, ramp(0.2, 0.8), ramp(0.6, 1.0)],
+            // tutto insieme, di colpo
+            4 => [b_in; 4],
+            // classica: prima la batteria, poi la voce, la melodia per ultima
+            _ => [ramp(0.0, 0.25), b_in, ramp(0.7, 1.0), ramp(0.55, 0.8)],
+        }
+    } else {
+        match style {
+            1 => [1.0 - ramp(0.85, 1.0), a_in, 1.0 - ramp(0.85, 1.0), 1.0 - ramp(0.85, 1.0)],
+            2 => [1.0 - ramp(0.85, 1.0), a_in, 1.0 - ramp(0.6, 0.85), 1.0 - ramp(0.6, 0.85)],
+            3 => [1.0 - ramp(0.4, 0.8), a_in, 1.0 - ramp(0.2, 0.8), 1.0 - ramp(0.0, 0.4)],
+            4 => [a_in; 4],
+            _ => [1.0 - ramp(0.6, 0.85), a_in, 1.0 - ramp(0.6, 0.9), 1.0 - ramp(0.1, 0.3)],
+        }
+    }
+}
+
 pub struct Deck {
     sr: u32,
     pub track: Option<Arc<Track>>,
@@ -201,6 +356,10 @@ pub struct Deck {
     pub stem_mask: u8,
     /// volume di ogni stem (batteria, basso, altro, voce): 1 per tutti = brano intero
     pub stem_gains: [f32; 4],
+    /// Z-MIX: stem mescolati in tempo reale; `z_on` e `z_gain` li imposta il mixer a ogni blocco
+    pub z: Option<ZStems>,
+    pub z_on: bool,
+    pub z_gain: [f32; 4],
     /// cambio di stem: l'audio precedente sfuma nel nuovo (dissolvenza incrociata sull'ingresso, senza fermare nulla)
     prev_view: Option<Arc<Vec<f32>>>,
     xf: f32,
@@ -226,7 +385,7 @@ impl Deck {
             grid_src: GridSource::default(), grid: Default::default(), grid_mode: 0, grid_edited: false, grid_labels: vec![],
             volume: 0.85, xf_assign, eq: Eq3::new(sr as f32), eq_knobs: [0.5; 3], fx: Fx::new(sr as f32),
             stretch: Stretch::preset_default(2, sr), stretch_mode: false, need_preroll: true,
-            last_transpose: 1e9, in_buf: Vec::new(), lead: 0.0, held: false, pfl: false, pfl_buf: Vec::new(), mod_rate: 1.0, nudge: 0.0, motion: Motion::None, brake_dur: 1.5, slip: true, slip_sec: None, rolling: false, roll_prev: (false, 0.0, 0.0), filter: 0.5, cfilt: crate::fx::ColorFilter::new(), loop_in: 0.0, loop_out: 0.0, loop_on: false, loop_beats: 4.0, view: None, stem_mask: 15, stem_gains: [1.0; 4], prev_view: None, xf: 0.0, loudness: 0.0, peak: 1.0, norm_db: 0.0, scrub_target: None, scrub_v: 0.0, level: 0.0, gain_prev: 0.0, lvl: [0.0; 2],
+            last_transpose: 1e9, in_buf: Vec::new(), lead: 0.0, held: false, pfl: false, pfl_buf: Vec::new(), mod_rate: 1.0, nudge: 0.0, motion: Motion::None, brake_dur: 1.5, slip: true, slip_sec: None, rolling: false, roll_prev: (false, 0.0, 0.0), filter: 0.5, cfilt: crate::fx::ColorFilter::new(), loop_in: 0.0, loop_out: 0.0, loop_on: false, loop_beats: 4.0, view: None, stem_mask: 15, stem_gains: [1.0; 4], z: None, z_on: false, z_gain: [1.0; 4], prev_view: None, xf: 0.0, loudness: 0.0, peak: 1.0, norm_db: 0.0, scrub_target: None, scrub_v: 0.0, level: 0.0, gain_prev: 0.0, lvl: [0.0; 2],
         }
     }
 
@@ -239,6 +398,7 @@ impl Deck {
         self.loop_in = 0.0;
         self.loop_out = 0.0;
         self.view = None;
+        self.z = None;
         self.stem_mask = 15;
         self.playing = false;
         self.preview = false;
@@ -278,6 +438,7 @@ impl Deck {
         self.loop_in = 0.0;
         self.loop_out = 0.0;
         self.view = None;
+        self.z = None;
         self.stem_mask = 15;
         self.pos = 0.0;
         self.playing = false;
@@ -862,6 +1023,29 @@ impl Deck {
         true
     }
 
+    /// lo ZStems del brano `path` (per la separazione in tempo reale)
+    pub fn z_for(&mut self, path: &str) -> Option<&mut ZStems> {
+        self.z.as_mut().filter(|z| z.path == path)
+    }
+
+    /// Z-MIX: rimescola gli stem intorno alla testina (e all'inizio del loop) con i volumi richiesti dal mixer.
+    fn z_update(&mut self, n: usize, track: &Track) {
+        let frames = track.frames();
+        let r = (self.rate() * self.mod_rate * (1.0 + self.nudge)).abs().max(5.0);
+        let span = (n as f64 * r + self.lead.abs() + 4096.0) as usize;
+        let pos = self.pos.max(0.0) as usize;
+        let (lo, hi) = (pos.saturating_sub(span + 2048), (pos + span + 4096).min(frames));
+        let (lp_on, lp_in) = (self.loop_on, self.loop_in.max(0.0) as usize);
+        let to = self.z_gain;
+        let Some(z) = self.z.as_mut() else { return };
+        let from = z.cur.unwrap_or(to);
+        z.mix_window(lo, hi, from, to, (pos, pos + (n as f64 * r) as usize), &track.data);
+        if lp_on {
+            z.mix_window(lp_in.saturating_sub(2048), (lp_in + span).min(frames), to, to, (0, 0), &track.data);
+        }
+        z.cur = Some(to);
+    }
+
     pub fn render(&mut self, out: &mut [f32], target_gain: f32) {
         out.iter_mut().for_each(|v| *v = 0.0);
         if self.pfl {
@@ -874,8 +1058,12 @@ impl Deck {
         self.lvl[0] *= fall;
         self.lvl[1] *= fall;
         let Some(track) = self.track.clone() else { return };
-        let data: Arc<Vec<f32>> = self.view.clone().unwrap_or_else(|| track.data.clone());
-        let prev = self.prev_view.clone();
+        let z_live = self.z_on && self.z.as_ref().map_or(false, |z| z.path == track.path);
+        if z_live && (self.playing || self.held) {
+            self.z_update(out.len() / 2, &track);
+        }
+        let data: Arc<Vec<f32>> = if z_live { self.z.as_ref().map(|z| z.buf.clone()).unwrap_or_else(|| track.data.clone()) } else { self.view.clone().unwrap_or_else(|| track.data.clone()) };
+        let prev = if z_live { None } else { self.prev_view.clone() };
         let xf_len = (self.sr as f32 * 0.09).max(1.0);
         let xf0 = self.xf;
         let lp_on = self.loop_on && self.loop_out > self.loop_in + 64.0;
@@ -1069,6 +1257,7 @@ impl Deck {
         }
         let heard = self.pos_sec();
         self.view = None;
+        self.z = None;
         self.stem_mask = 15;
         self.stem_gains = [1.0; 4];
         if let Some(t) = self.track.take() {
@@ -1472,6 +1661,12 @@ pub struct Mixer {
     pub decks: [Deck; NUM_DECKS],
     pub pads: [Pad; NUM_PADS],
     pub crossfader: f32, // 0..1
+    /// Z-MIX: il crossfader muove gli stem dei deck (A esce, B entra) invece del solo volume
+    pub zmix: bool,
+    /// stile della transizione di Z-MIX (vedi `zmix_gains`)
+    pub zmix_style: u8,
+    z_bass_b: bool,
+    z_prev_beat: i32,
     pub master: f32,
     pub sampler_vol: f32,
     pub master_level: [f32; 2],
@@ -1523,6 +1718,10 @@ impl Mixer {
             decks: [Deck::new(sr, 0), Deck::new(sr, 1), Deck::new(sr, 0), Deck::new(sr, 1)],
             pads: Default::default(),
             crossfader: 0.5,
+            zmix: false,
+            zmix_style: 0,
+            z_bass_b: false,
+            z_prev_beat: -1,
             master: 0.8,
             sampler_vol: 0.8,
             master_level: [0.0; 2],
@@ -1579,8 +1778,9 @@ impl Mixer {
         }
         let x = self.crossfader * std::f32::consts::FRAC_PI_2;
         let (ga, gb) = (x.cos(), x.sin());
+        self.zmix_step();
         for d in self.decks.iter_mut() {
-            let xf = match d.xf_assign { 0 => ga, 1 => gb, _ => 1.0 };
+            let xf = if d.z_on { 1.0 } else { match d.xf_assign { 0 => ga, 1 => gb, _ => 1.0 } };
             let g = d.volume * d.volume * xf * 10f32.powf(d.norm_db as f32 / 20.0);
             let buf = &mut self.scratch[..out.len()];
             d.render(buf, g);
@@ -1777,6 +1977,45 @@ impl Mixer {
         self.deck_reference(deck).or_else(|| self.beat_reference())
     }
     /// (bpm effettivo, posizione nella battuta 0..4) di un deck, se sta suonando
+    /// Z-MIX, a ogni blocco: volumi degli stem dai due lati del crossfader. Il basso cambia lato sul prossimo battito del deck che suona
+    /// (due bassi insieme a meta' battuta si sentono subito).
+    fn zmix_step(&mut self) {
+        let on = self.zmix;
+        let x = self.crossfader;
+        if on {
+            let want = x >= 0.5;
+            if want != self.z_bass_b {
+                let r = (0..NUM_DECKS).find(|&i| self.decks[i].xf_assign == 0 && self.decks[i].playing).or_else(|| (0..NUM_DECKS).find(|&i| self.decks[i].xf_assign == 1 && self.decks[i].playing));
+                match r.and_then(|i| self.deck_reference(i)) {
+                    Some((_, ph)) => {
+                        let beat = ph.floor() as i32;
+                        if self.z_prev_beat >= 0 && beat != self.z_prev_beat {
+                            self.z_bass_b = want;
+                            self.z_prev_beat = -1;
+                        } else {
+                            self.z_prev_beat = beat;
+                        }
+                    }
+                    None => {
+                        self.z_bass_b = want;
+                        self.z_prev_beat = -1;
+                    }
+                }
+            } else {
+                self.z_prev_beat = -1;
+            }
+        }
+        let (bass_b, style) = (self.z_bass_b, self.zmix_style);
+        for d in self.decks.iter_mut() {
+            let live = on && d.xf_assign < 2 && d.track.is_some() && d.z.as_ref().map_or(false, |z| Some(&z.path) == d.track.as_ref().map(|t| &t.path));
+            d.z_on = live;
+            if live {
+                let g = zmix_gains(d.xf_assign, x, bass_b, style);
+                d.z_gain = [0, 1, 2, 3].map(|k| g[k] * d.stem_gains[k]);
+            }
+        }
+    }
+
     fn deck_reference(&self, i: usize) -> Option<(f64, f64)> {
         let d = &self.decks[i];
         if !d.playing { return None; }
@@ -1984,6 +2223,9 @@ impl Mixer {
                     pfl: d.pfl,
                     stems: d.stem_mask,
                     stem_gains: d.stem_gains,
+                    z_on: d.z_on,
+                    z_gain: d.z_gain,
+                    z_ready: d.z.as_ref().map_or(false, |z| Some(&z.path) == d.track.as_ref().map(|t| &t.path)),
                     slip: d.slip,
                     armed: d.armed,
                     rolling: d.rolling,
@@ -2003,6 +2245,7 @@ impl Mixer {
             }).collect(),
             pads: self.pads.iter().map(|p| PadState { name: p.name.clone(), loaded: p.data.is_some(), playing: p.playing && !p.stopping, armed: p.armed, looped: p.looped, bpm: p.bpm }).collect(),
             pad_sync: self.pad_sync,
+            zmix: self.zmix,
             drums: self.drums.iter().enumerate().map(|(i, p)| DrumState { name: p.name.clone(), loaded: p.data.is_some(), playing: p.playing(), gain: p.gain, tune: p.tune, group: p.group, gate: p.gate, note: self.drum_notes[i], at_mode: p.at_mode, at: p.at, adsr: [p.attack, p.decay, p.sustain, p.release], reverse: p.reverse }).collect(),
             drum_vol: self.drum_vol,
             seq: SeqState { running: self.seq.running, armed: self.seq.armed, step: self.seq.step_now, row_step: self.seq.row_step.to_vec(), bpm: self.seq.bpm_now, following: self.seq.following },
@@ -2059,6 +2302,10 @@ pub struct DeckState {
     /// stem ascoltati (bit0 batteria, bit1 basso, bit2 altro, bit3 voce) e brano caricato
     pub stems: u8,
     pub stem_gains: [f32; 4],
+    pub z_ready: bool,
+    /// Z-MIX attivo su questo deck e i volumi degli stem che sta applicando (le manopole li mostrano)
+    pub z_on: bool,
+    pub z_gain: [f32; 4],
     pub slip: bool,
     pub armed: bool,
     pub rolling: bool,
@@ -2128,6 +2375,7 @@ pub struct Snapshot {
     pub cue_mix: f32,
     pub cpu: f32,
     pub pad_sync: bool,
+    pub zmix: bool,
     pub drums: Vec<DrumState>,
     pub drum_vol: f32,
     pub seq: SeqState,
@@ -3693,6 +3941,72 @@ mod tests {
             let block_ms = 512.0 / sr as f64 * 1000.0;
             println!("{label}: blocco da {block_ms:.1} ms -> medio {avg:.2} ms ({:.0}% di un core), 99% {:.2} ms, massimo {:.2} ms, tempo deck2 {:+.2}%", avg / block_ms * 100.0, times[times.len() * 99 / 100], times[times.len() - 1], m.decks[1].tempo * 100.0);
         }
+    }
+
+    /// Z-MIX: con il crossfader a un estremo suona solo quel lato, e a meta' si sentono gli stem di entrambi nell'ordine previsto
+    #[test]
+    fn zmix_crossfader_moves_the_stems() {
+        let sr = crate::stems::SR;
+        let n = sr as usize * 3;
+        let stems = |v: [f32; 4]| Arc::new(crate::stems::Stems { frames: n, data: v.map(|g| (0..n * 2).map(|k| ((k / 2) as f32 * 0.0627).sin() * g * 32767.0).map(|x| x as i16).collect()) });
+        let mk = |path: &str| Arc::new(Track { name: path.into(), path: path.into(), data: Arc::new(vec![0f32; n * 2]), sr, beats: vec![], bpm: 120.0, key: None, downbeat: 0 });
+        let mut m = Mixer::new(sr);
+        m.decks[0].load(mk("a"));
+        m.decks[1].load(mk("b"));
+        m.decks[0].z = Some(ZStems::new("a".into(), stems([0.02, 0.02, 0.02, 0.02]), sr, n));
+        m.decks[1].z = Some(ZStems::new("b".into(), stems([0.04, 0.04, 0.04, 0.04]), sr, n));
+        for i in 0..2 { m.decks[i].playing = true; m.decks[i].xf_assign = i as u8; }
+        m.zmix = true;
+        let level = |m: &mut Mixer, x: f32| {
+            m.crossfader = x;
+            let mut buf = vec![0f32; 2048];
+            let mut peak = 0f32;
+            for _ in 0..20 { m.render(&mut buf); peak = peak.max(buf[1024..].iter().fold(0f32, |a, v| a.max(v.abs()))); }
+            peak
+        };
+        let a = level(&mut m, 0.0);
+        assert!(a > 0.01, "a sinistra suona il deck A: {a}");
+        assert!(m.decks[1].z_gain.iter().all(|g| *g == 0.0), "il deck B e' muto: {:?}", m.decks[1].z_gain);
+        let b = level(&mut m, 1.0);
+        assert!(b > a * 1.5, "a destra suona il deck B (stem a volume doppio): {b} contro {a}");
+        assert!(m.decks[0].z_gain.iter().all(|g| *g == 0.0), "il deck A e' muto: {:?}", m.decks[0].z_gain);
+        // ordine: a 0,2 entra solo la batteria di B e la voce di A e' gia' a meta'
+        let g = zmix_gains(1, 0.2, false, 0);
+        assert!(g[0] > 0.7 && g[1] == 0.0 && g[2] == 0.0 && g[3] == 0.0, "{g:?}");
+        let g = zmix_gains(0, 0.2, false, 0);
+        assert!((g[3] - 0.5).abs() < 1e-6 && g[0] == 1.0 && g[1] == 1.0, "{g:?}");
+        // ogni stile: a sinistra suona solo A, a destra solo B
+        for st in 0..5u8 {
+            for (x, b) in [(0.0f32, false), (1.0, true)] {
+                let (ga, gb) = (zmix_gains(0, x, b, st), zmix_gains(1, x, b, st));
+                let (quiet, full) = if x == 0.0 { (gb, ga) } else { (ga, gb) };
+                assert!(quiet.iter().all(|g| *g == 0.0), "stile {st}, x={x}: il lato che non suona deve essere muto: {quiet:?}");
+                assert!(full.iter().all(|g| *g == 1.0), "stile {st}, x={x}: il lato che suona deve essere pieno: {full:?}");
+            }
+        }
+        // fuori da Z-MIX torna il crossfader normale
+        m.zmix = false;
+        m.crossfader = 0.0;
+        let mut buf = vec![0f32; 2048];
+        m.render(&mut buf);
+        assert!(!m.decks[0].z_on && !m.decks[1].z_on);
+    }
+
+    /// Z-MIX in tempo reale: dove gli stem non sono ancora separati suona il brano originale, dove sono arrivati suonano gli stem
+    #[test]
+    fn zmix_live_uses_original_until_stems_arrive() {
+        let n = 10000usize;
+        let mut z = ZStems::new_live("p".into(), n);
+        assert!(z.is_live());
+        let orig = vec![0.5f32; n * 2];
+        z.mix_window(0, 6000, [1.0; 4], [1.0; 4], (0, 0), &orig);
+        assert!((z.buf[200] - 0.5).abs() < 1e-5, "senza stem: brano originale {}", z.buf[200]);
+        let st = vec![(0.2f32 * 32767.0) as i16; 4096 * 2];
+        z.feed(0, [&st, &st, &st, &st]);
+        z.mark_ready(0, 4096);
+        z.mix_window(0, 6000, [1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], (0, 0), &orig);
+        assert!((z.buf[200] - 0.2).abs() < 1e-3, "stem pronti: solo la batteria {}", z.buf[200]);
+        assert!((z.buf[5000 * 2] - 0.125).abs() < 1e-5, "ancora da separare: originale col volume medio {}", z.buf[10000]);
     }
 }
 

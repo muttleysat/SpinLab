@@ -315,7 +315,7 @@ function deckHTML(i) {
     <div class="kv"><small>BPM</small><b data-r="bpm">--</b></div>
     <div class="clock2"><b data-r="remain">-00:00</b><span data-r="time">00:00 / 00:00</span></div>
   </div>
-  <div class="wv"><canvas class="zoom"></canvas></div>
+  <div class="wv"><canvas class="zoom"></canvas><div class="cdown" data-r="cdown" data-noi18n hidden></div><button class="cdbtn" data-r="cdbtn" title="Conto alla rovescia della prossima sezione (drop, chorus…) sulla forma d'onda: acceso o spento">DROP</button></div>
   <div class="wv"><canvas class="over"></canvas></div>
   <div class="vpv"><video muted playsinline preload="auto"></video></div>
   <div class="dmain">
@@ -413,7 +413,7 @@ function bindDeck(i) {
   DK[i] = {
     el, strip: st, r, sr,
     art: r("art"), title: r("title"), artist: r("artist"), stm: r("stm"), key: r("key"), bpm: r("bpm"), remain: r("remain"), time: r("time"), beat: r("beat"),
-    play: r("play"), cue: r("cue"), sync: r("sync"), pfl: r("pfl"), pfl2: sr("pfl2"), range: r("range"), tempo: r("tempo"), tempoval: r("tempoval"),
+    cdown: r("cdown"), cdbtn: r("cdbtn"), play: r("play"), cue: r("cue"), sync: r("sync"), pfl: r("pfl"), pfl2: sr("pfl2"), range: r("range"), tempo: r("tempo"), tempoval: r("tempoval"),
     lsz: r("lsz"), hot: $$("[data-hot]", el), modebtn: r("mode"), pval: r("pval"), pdn: r("pdn"), pup: r("pup"), qbtn: r("qbtn"), qpill: r("qpill"), slipbtn: r("slipbtn"), prow: $(".prow", el), grid: r("grid"), anchor: r("anchor"), tzero: r("tzero"), meterL: sr("meterL"), meterR: sr("meterR"), eject: r("eject"), vol: sr("vol"), fxkind: sr("fxkind"), fxon: sr("fxon"),
     knobs: $$("[data-k]", st), plat: $("canvas.plat", el), vpv: $(".vpv", el), zoomCv: $("canvas.zoom", el), over: $("canvas.over", el),
     vzoom: $(`canvas.vzoom[data-i="${i}"]`), vslot: $(".vslot", el), kcol: $(".kcol", st),
@@ -562,8 +562,8 @@ function bindDeck(i) {
   scrubber(D.over, () => ({}), (e) => {
     const rc = D.over.getBoundingClientRect();
     const t = Math.min(d.dur, Math.max(0, ((e.clientX - rc.left) / rc.width) * d.dur));
-    // sulla fascia delle sezioni (meta' inferiore) si va all'inizio della sezione sotto il puntatore
-    if (d.phrases?.length && e.clientY - rc.top >= rc.height * 0.5) {
+    // con Alt si va all'inizio della sezione sotto il puntatore; altrimenti la posizione e' esattamente dove si clicca, in tutta l'altezza
+    if (d.phrases?.length && e.altKey) {
       const ph = d.phrases.find((p) => t >= p.start && t < p.end);
       if (ph) return ph.start;
     }
@@ -725,6 +725,7 @@ async function loadTrack(i, path) {
     D.tempo._set(0.5);
     d.cues = info.cues || []; d.cueSig = null;
     refreshPhrases(i);
+    window.zmixPrep?.(i);
     d.trackPath = path; d.stW = null; d.stWNone = false; d.stWNext = 0; stemWaveSync(i);
     D.title.title = `Caricato in ${info.ms} ms (decodifica ${info.decode_ms} ms, analisi ${info.cached ? "dal database" : "calcolata ora"}, interfaccia ${Math.round(performance.now() - t0 - info.ms)} ms)`;
     if (info.ms + (performance.now() - t0 - info.ms) > 1500) toast(`Caricamento lento: ${D.title.title}`);
@@ -1166,6 +1167,41 @@ function renderSecList(i) {
     + `<button data-sa="wide" class="${d.secEdit ? "on" : ""}" title="Vista ampia: la forma d'onda mostra circa 90 secondi, per vedere piu' confini">VISTA AMPIA</button>`
     + `<button data-sa="reset" ${d.phUser ? "" : "disabled"} title="Toglie le correzioni e torna alle sezioni dell'analisi automatica">RIPRISTINA</button></div>`;
   panel.innerHTML = html;
+}
+// posizione in battiti (con la parte frazionaria) di un istante del brano, secondo la griglia
+function beatF(d, t) {
+  const b = d.beats; if (!b?.length) return null;
+  let lo = 0, hi = b.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (b[m] <= t) lo = m + 1; else hi = m; }
+  if (lo <= 0 || lo >= b.length) return null;
+  return lo - 1 + (t - b[lo - 1]) / (b[lo] - b[lo - 1]);
+}
+// conto alla rovescia sulla forma d'onda: "DROP IN 2 bars" quando la prossima sezione e' a 8 battute o meno
+const cdOn = () => { try { return localStorage.getItem("spinlab.dropcd") !== "0"; } catch (e) { return true; } };
+function dropCountdown(i) {
+  const d = decks[i], el = DK[i].cdown; if (!el) return;
+  const btn = DK[i].cdbtn;
+  if (btn && !btn._h) { btn._h = 1; btn.onclick = (e) => { e.stopPropagation(); try { localStorage.setItem("spinlab.dropcd", cdOn() ? "0" : "1"); } catch (er) {} }; }
+  const on = cdOn();
+  if (btn) btn.classList.toggle("on", on);
+  let key = "";
+  let info = null;
+  if (on && d.phrases?.length > 1 && d.beats?.length && decks[i].snap?.loaded) {
+    const pos = currentPos(i), k = d.phrases.findIndex((p) => p.start > pos + 0.05);
+    if (k > 0) {
+      const a = beatF(d, pos), b = beatF(d, d.phrases[k].start);
+      if (a != null && b != null) { const left = (b - a) / 4; if (left > 0 && left <= 8) info = { p: d.phrases[k], n: Math.max(1, Math.ceil(left - 0.001)) }; }
+    }
+  }
+  if (info) key = info.p.start + "|" + info.n + "|" + phraseName(info.p) + "|" + I18N.lang;
+  if (el._key === key) return;
+  el._key = key;
+  if (!info) { el.hidden = true; return; }
+  const en = I18N.lang === "en", n = info.n;
+  el.style.setProperty("--hc", phraseCol(info.p));
+  el.innerHTML = `<span class="cd-t">${esc(phraseName(info.p))} ${en ? "IN" : "TRA"}</span><b>${n}</b><span class="cd-u">${en ? (n === 1 ? "bar" : "bars") : (n === 1 ? "battuta" : "battute")}</span>`
+    + `<div class="cd-s">${Array.from({ length: 8 }, (_, q) => `<i class="${q < 9 - n ? "on" : ""}"></i>`).join("")}</div>`;
+  el.hidden = false;
 }
 // la sezione in cui si trova il brano e' evidenziata
 function secHighlight(i) {
@@ -1800,6 +1836,7 @@ function updateDeckUI(i, s) {
     else if (sig !== d.cueSig) { d.cueSig = sig; inv("cues_sync", { deck: i }).then((r) => { d.cues = r || []; }).catch(() => {}); }
   }
   if (d.mode === "sec") secHighlight(i);
+  dropCountdown(i);
   D.qbtn.classList.toggle("on", !!s.quantize); D.qpill.classList.toggle("on", !!s.quantize); D.slipbtn.classList.toggle("on", !!s.slip);
   D.play.classList.toggle("armed", !!s.armed);
   // meter stereo del canale: scala in dB (da -54 a 0) con indicatore del picco che resta un attimo
@@ -1817,7 +1854,10 @@ function updateDeckUI(i, s) {
     if (q("keylock")) { q("keylock").classList.toggle("on", s.keylock); q("keynow").textContent = s.key_orig ? `${s.key_orig} → ${s.key_now}` : "--"; q("shift").textContent = (s.key_shift > 0 ? "+" : "") + s.key_shift + " st"; }
   }
   // stem (stato dell'ultimo brano caricato)
-  if (performance.now() - d.stTouch > 700 && s.stem_gains) { d.stGains = [...s.stem_gains]; s.stem_gains.forEach((g, k) => { if (g > 0.001) d.stMem[k] = g; }); }
+  // Z-MIX: gli stem li muove il crossfader e le manopole mostrano i volumi che il motore sta applicando
+  d.stZ = !!s.z_on;
+  if (s.z_on && s.z_gain) d.stGains = [...s.z_gain];
+  else if (performance.now() - d.stTouch > 700 && s.stem_gains) { d.stGains = [...s.stem_gains]; s.stem_gains.forEach((g, k) => { if (g > 0.001) d.stMem[k] = g; }); }
   setText(D.stm, d.stText);
 }
 
@@ -2101,7 +2141,9 @@ function sendStems(i) {
     try { await inv("deck_stems", { deck: i, gains: d.stGains }); } catch (e) { toast(String(e)); }
   }, 50);
 }
-function touchStems(i) { decks[i].stTouch = performance.now(); updateStemsUI(true); sendStems(i); }
+function touchStems(i) {
+  if (decks[i].stZ) { if (!touchStems._w || performance.now() - touchStems._w > 4000) { touchStems._w = performance.now(); toast2("Z-Mix sta muovendo gli stem di questo deck: spegni Z-MIX per regolarli a mano"); } return; }
+  decks[i].stTouch = performance.now(); updateStemsUI(true); sendStems(i); }
 $("#stemCols").innerHTML = STEMS.map((s) => `<div class="stcol" data-k="${s.k}"><div class="sic">${s.ic}</div><div class="sn">${s.n}</div><div class="knob" data-f="${s.k}" title="Volume dello stem · doppio clic: pieno"></div><div class="ms"><button class="m" data-m="${s.k}" title="Muto">M</button><button class="s" data-s="${s.k}" title="Solo">S</button></div></div>`).join("");
 $$("#stemCols .knob").forEach((f) => makeKnob(f, { value: 1, def: 1, onChange: (v) => { const d = decks[target], k = +f.dataset.f; d.stGains[k] = v; if (v > 0.001) d.stMem[k] = v; touchStems(target); } }));
 const toggleStem = (k) => { const d = decks[target]; if (d.stGains[k] > 0.001) { d.stMem[k] = d.stGains[k]; d.stGains[k] = 0; } else d.stGains[k] = d.stMem[k] || 1; touchStems(target); };
@@ -2935,6 +2977,7 @@ async function loadDrum(k, path) {
 }
 function updateDrums(s) {
   window.seqTick?.(s);
+  window.zmixTick?.(s);
   if (!s.drums) return;
   $$(".dpad").forEach((p) => {
     const k = +p.dataset.k, d = s.drums[k]; drumState[k] = d;
@@ -3224,5 +3267,40 @@ initTree();
   send();
   const chk = document.getElementById("coverAuto");
   if (chk) { chk.checked = on(); chk.onchange = () => { try { localStorage.setItem(KEY, chk.checked ? "1" : "0"); } catch (e) {} send(); }; }
+})();
+
+/* ---- Z-MIX: il crossfader muove gli stem dei due lati (A esce, B entra). Spento e' un crossfader normale. */
+(() => {
+  const btn = document.getElementById("zmixBtn"); if (!btn) return;
+  let on = false; try { on = localStorage.getItem("spinlab.zmix") === "1"; } catch (e) {}
+  const warned = new Set();
+  window.zmixPrep = async (i) => {
+    if (!on) return;
+    try {
+      const ok = await inv("zmix_prepare", { deck: i });
+      const key = i + "|" + decks[i].trackPath;
+      if (!ok && decks[i].trackPath && !warned.has(key)) { warned.add(key); toast(`Z-Mix: il deck ${i + 1} non ha gli stem e questo PC non riesce a separarli in tempo reale (clic destro sul brano → Crea stem): per ora usa il crossfader normale`); }
+    } catch (e) { /* nessun brano */ }
+  };
+  btn.onclick = () => {
+    on = !on;
+    try { localStorage.setItem("spinlab.zmix", on ? "1" : "0"); } catch (e) {}
+    btn.classList.toggle("on", on);
+    inv("zmix_set", { on }).catch(() => {});
+    if (on) decks.forEach((d, i) => { if (d.trackPath) window.zmixPrep(i); });
+  };
+  const STYLES = ["Classica", "Bass swap", "Batteria prima", "Voce libera", "Taglio sulla frase"];
+  let style = 0; try { style = Math.min(4, Math.max(0, +localStorage.getItem("spinlab.zmixstyle") || 0)); } catch (e) {}
+  const sty = document.getElementById("zmixSty");
+  const applyStyle = () => { inv("zmix_style", { style }).catch(() => {}); if (sty) sty.title = "Stile della transizione di Z-MIX: " + STYLES[style]; };
+  if (sty) sty.onclick = (e) => {
+    e.stopPropagation();
+    const r = sty.getBoundingClientRect();
+    menu({ clientX: r.left, clientY: r.top - 130 }, STYLES.map((s, k) => [(k === style ? "✓ " : "") + s, () => { style = k; try { localStorage.setItem("spinlab.zmixstyle", String(k)); } catch (er) {} applyStyle(); toast2("Z-Mix: " + s); }]));
+  };
+  applyStyle();
+  btn.classList.toggle("on", on);
+  inv("zmix_set", { on }).catch(() => {});
+  window.zmixTick = (s) => { if (s.zmix !== undefined && s.zmix !== on) { /* lo stato del motore e' quello dell'interfaccia */ inv("zmix_set", { on }).catch(() => {}); } };
 })();
 
