@@ -14,6 +14,7 @@ mod library;
 mod link;
 #[cfg(not(target_os = "android"))]
 mod midi;
+mod mixcloud;
 mod neural;
 mod phrases;
 #[cfg(target_os = "android")]
@@ -1030,6 +1031,36 @@ fn live_stop(app: State<'_, App>, live: State<'_, LiveState>) -> stream::StreamS
     let s = live.0.lock().take();
     app.mixer.lock().live = None; // il canale si chiude e FFmpeg riceve la fine
     s.map(|s| s.finish()).unwrap_or_default()
+}
+
+/// Annullo della pubblicazione su Mixcloud in corso.
+#[derive(Default)]
+struct McCancel(Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>);
+
+/// Carica sul tuo account Mixcloud un set registrato, con la tracklist (sezioni). Manda l'avanzamento con l'evento `mixcloud-progress` ([byte mandati, totali]).
+#[tauri::command]
+async fn mixcloud_upload(app: tauri::AppHandle, mc: State<'_, McCancel>, upload: mixcloud::Upload) -> Result<String, String> {
+    let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let mut g = mc.0.lock();
+        if g.is_some() {
+            return Err("c'e' gia' una pubblicazione in corso".into());
+        }
+        *g = Some(flag.clone());
+    }
+    let a2 = app.clone();
+    let f2 = flag.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || mixcloud::upload(&upload, f2, Box::new(move |s, t| { let _ = a2.emit("mixcloud-progress", (s, t)); }))).await.map_err(|e| e.to_string());
+    *mc.0.lock() = None;
+    res?
+}
+
+/// Ferma la pubblicazione su Mixcloud.
+#[tauri::command]
+fn mixcloud_cancel(mc: State<'_, McCancel>) {
+    if let Some(f) = mc.0.lock().as_ref() {
+        f.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// Come va la diretta (stato, tempo, kbps, velocita', tentativi, errore): l'interfaccia lo chiede ogni secondo.
@@ -2232,6 +2263,7 @@ pub fn run() {
             app.manage(Arc::new(StemQueue::default()));
             app.manage(RecState::default());
             app.manage(LiveState::default());
+            app.manage(McCancel::default());
             // separazione degli stem in tempo reale per i deck (il thread parte piu' sotto, a mixer pronto)
             let hub = stems::Hub::new();
             app.manage(hub.clone());
@@ -2306,7 +2338,7 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
-            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status,
+            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .run(tauri::generate_context!())

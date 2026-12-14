@@ -2170,3 +2170,16 @@ body.l4.nojog .deck.dctl .pdock .loopc .lr button, body.l4.nojog .deck.dctl .pdo
 body.l4.nojog .deck.dctl .pdock .loopc .ch { font-size: 9px; }
 /* 4 deck: il riquadro dei comandi ha un'altezza sua (200 px) e il resto va alle waveform */
 body.l4 .deck.dctl { flex: 0 1 200px; }
+/* ultrawide: i pad della batteria prendono la misura dallo spazio che c'e' (larghezza e altezza), come nelle altre viste: l'ultima fila non viene piu' tagliata */
+body.ultrawide:not(.view-lib) #drumBox { container-type: size; flex: 1; min-height: 0; display: flex; gap: 8px; align-items: flex-start; justify-content: center; }
+body.ultrawide:not(.view-lib) #drumPads { flex: none; width: auto; max-width: none; margin: 0; --ps: max(20px, min(calc((100cqw - 124px - 8px - 21px) / 4), calc((100cqh - 21px) / 4))); grid-template-columns: repeat(4, var(--ps)); grid-auto-rows: var(--ps); }
+body.ultrawide:not(.view-lib) #drumEdit { width: 124px; flex: none; margin-top: 0; align-self: flex-start; height: calc(4 * max(20px, min(calc((100cqw - 124px - 8px - 21px) / 4), calc((100cqh - 21px) / 4))) + 21px); overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+body.ultrawide:not(.view-lib) #drumEdit .de-knobs { grid-template-columns: repeat(2, 1fr); gap: 4px; flex: 1; align-content: space-around; }
+body.ultrawide:not(.view-lib) #drumEdit .knob { width: 36px; height: 36px; }
+
+/* pubblicazione su Mixcloud */
+#mcDlg { width: 560px; max-height: 92vh; overflow-y: auto; }
+#mcDlg input:not([type=checkbox]), #mcDlg textarea { width: 100%; box-sizing: border-box; font-size: 12px; }
+#mcDlg textarea { resize: vertical; font-family: inherit; }
+#mcDlg label.chk { display: flex; align-items: center; gap: 8px; }
+#mcDlg .bar { background: var(--line2); border-radius: 3px; overflow: hidden; margin: 8px 0; }

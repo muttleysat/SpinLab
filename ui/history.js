@@ -81,7 +81,7 @@ function hisRender() {
   if (ses) HIS.sel = ses.id;
   sel.innerHTML = HIS.sessions.slice().reverse().map((s) => `<option value="${s.id}" ${ses && s.id === ses.id ? "selected" : ""}>${hisDate(s.start)} · ${hisClock(s.start).slice(0, 5)} · ${s.items.length} brani</option>`).join("") || `<option>nessuna serata</option>`;
   const has = !!ses?.items.length;
-  ["hisCopy", "hisTxt", "hisCsv"].forEach((id) => ($("#" + id).disabled = !has));
+  ["hisCopy", "hisTxt", "hisCsv", "hisMc"].forEach((id) => ($("#" + id).disabled = !has));
   $("#hisDel").disabled = !ses;
   if (!ses || !ses.items.length) { box.innerHTML = `<p class="hint">Qui compaiono i brani che suoni: un brano entra nello storico dopo 20 secondi che si sente su un deck. Ogni voce ha l'orario e il tempo dall'inizio della registrazione (o dal primo brano), pronti per la tracklist di Mixcloud.</p>`; return; }
   const base = hisBase(ses);
@@ -112,3 +112,69 @@ function hisBind() {
   });
 }
 hisBind(); hisRender();
+
+/* ---------------------------------------------------------------- pubblicazione su Mixcloud */
+/* Carica la registrazione con la tracklist della serata scelta. Token personale «Read and write» (mixcloud.com/developers), salvato solo qui.
+   Le sezioni della tracklist sono «tempo dall'inizio del file»: gli stessi orari dello STORICO (zero = inizio della registrazione). */
+const MC = { busy: false };
+const mcTrackText = (ses) => { const base = hisBase(ses); return ses.items.map((t) => `${hisOff((t.t - base) / 1000)} ${hisName(t)}`).join("\n"); };
+function mcParseTracks(txt) {
+  const out = [];
+  for (const raw of txt.split(/\r?\n/)) {
+    const m = /^\s*(?:(\d+):)?(\d{1,3}):(\d{2})\s+(.+?)\s*$/.exec(raw); if (!m) continue;
+    const start = (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]);
+    const i = m[4].indexOf(" - ");
+    out.push({ start, artist: i > 0 ? m[4].slice(0, i).trim() : "Sconosciuto", song: (i > 0 ? m[4].slice(i + 3) : m[4]).trim() });
+  }
+  return out;
+}
+function mcOpen() {
+  const ses = HIS.sessions.find((s) => s.id === HIS.sel); if (!ses || !ses.items.length) return;
+  const g = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  $("#mcToken").value = g("spinlab.mc_token");
+  $("#mcFile").value = g("spinlab.last_rec");
+  $("#mcName").value = `DJ set ${hisDate(ses.start)}`;
+  $("#mcDesc").value = ""; $("#mcTags").value = g("spinlab.mc_tags"); $("#mcPic").value = g("spinlab.mc_pic"); $("#mcUnl").checked = false;
+  $("#mcTrk").value = mcTrackText(ses); $("#mcErr").textContent = ""; $("#mcInfo").textContent = ""; $("#mcBarBox").hidden = true;
+  $("#mcGo").disabled = false; $("#mcClose").textContent = "Chiudi";
+  $("#mcDlg").showModal();
+}
+async function mcGo() {
+  const err = (t) => { $("#mcErr").textContent = t; };
+  err("");
+  const token = $("#mcToken").value.trim(), file = $("#mcFile").value.trim(), name = $("#mcName").value.trim();
+  if (!token) return err("Incolla il token di Mixcloud.");
+  if (!file) return err("Scegli il file audio registrato.");
+  if (!/\.(mp3|m4a)$/i.test(file)) return err("Mixcloud accetta MP3 o M4A: registra in MP3 (RECORD › MP3 320) oppure converti il file.");
+  if (!name) return err("Scrivi il titolo del set.");
+  const sections = mcParseTracks($("#mcTrk").value);
+  if (!sections.length) return err("La tracklist è vuota o nel formato sbagliato (mm:ss Artista - Titolo).");
+  try { localStorage.setItem("spinlab.mc_token", token); localStorage.setItem("spinlab.mc_tags", $("#mcTags").value); localStorage.setItem("spinlab.mc_pic", $("#mcPic").value); } catch (e) { /* non e' grave */ }
+  const tags = $("#mcTags").value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 5);
+  MC.busy = true; $("#mcGo").disabled = true; $("#mcClose").textContent = "Annulla invio"; $("#mcBarBox").hidden = false; $("#mcBar").style.width = "0";
+  $("#mcInfo").textContent = "Invio in corso… non chiudere SpinLab.";
+  try {
+    const r = await inv("mixcloud_upload", { upload: { token, file, name, description: $("#mcDesc").value, tags, picture: $("#mcPic").value, unlisted: $("#mcUnl").checked, sections } });
+    $("#mcBar").style.width = "100%";
+    let j = null; try { j = JSON.parse(r); } catch (e) { /* risposta non JSON */ }
+    $("#mcInfo").textContent = j?.result?.success === false ? "Mixcloud: " + (j.result.message || r) : "Fatto: il set è stato caricato. Mixcloud lo elabora e può metterci qualche minuto a comparire sul tuo profilo.";
+    if (j?.result?.success === false) err(j.result.message || r);
+    else { toast2("Set caricato su Mixcloud"); $("#mcGo").disabled = true; }
+  } catch (e) { $("#mcInfo").textContent = ""; err(String((e && e.message) || e)); $("#mcGo").disabled = false; }
+  MC.busy = false; $("#mcClose").textContent = "Chiudi";
+}
+function mcBind() {
+  $("#hisMc").onclick = mcOpen;
+  $("#mcGo").onclick = mcGo;
+  $("#mcClose").onclick = async () => { if (MC.busy) { try { await inv("mixcloud_cancel"); } catch (e) { /* gia' finito */ } return; } $("#mcDlg").close(); };
+  $("#mcDlg").addEventListener("cancel", (e) => { if (MC.busy) e.preventDefault(); });
+  $("#mcOpen").onclick = () => { const o = T.opener?.openUrl; if (o) o("https://www.mixcloud.com/developers/"); };
+  $("#mcPickFile").onclick = async () => { const f = await T.dialog.open({ multiple: false, filters: [{ name: "Audio", extensions: ["mp3", "m4a"] }] }); if (f) $("#mcFile").value = typeof f === "string" ? f : f.path || f; };
+  $("#mcPickPic").onclick = async () => { const f = await T.dialog.open({ multiple: false, filters: [{ name: "Immagini", extensions: ["jpg", "jpeg", "png"] }] }); if (f) $("#mcPic").value = typeof f === "string" ? f : f.path || f; };
+  T.event.listen("mixcloud-progress", (e) => {
+    const [s, t] = e.payload || []; if (!t) return;
+    $("#mcBar").style.width = Math.min(100, (s / t) * 100) + "%";
+    $("#mcInfo").textContent = `Invio in corso… ${(s / 1048576).toFixed(0)} / ${(t / 1048576).toFixed(0)} MB (${Math.round((s / t) * 100)}%)`;
+  });
+}
+mcBind();

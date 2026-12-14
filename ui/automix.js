@@ -25,7 +25,17 @@ const amSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const amKnob = (deck, k) => DK[deck]?.knobs.find((x) => x.dataset.k === String(k));
 const amEq = (deck, band, v) => amKnob(deck, band)?._apply(v);          // 0 = bassi, 1 = medi, 2 = alti; 0,5 = neutro
 const amXf = (v) => $("#crossfader")?._apply(Math.min(1, Math.max(0, v)));
-const amSide = (deck) => (deck % 2 === 0 ? 0 : 1);                       // lato del crossfader del deck (A = deck 1 e 3)
+const amPool = () => Array.from({ length: typeof activeDecks === "number" ? activeDecks : 2 }, (_, i) => i);   // deck usati: 2 o 4 secondo il selettore
+const amSide = (deck) => { const x = amSnap(deck).xf_assign; return x === 0 || x === 1 ? x : deck % 2; };       // lato del crossfader (di base A = deck 1 e 3, B = 2 e 4)
+// deck su cui preparare il prossimo brano: sul lato opposto del crossfader rispetto a quello che suona, fermo;
+// meglio uno con un brano gia' caricato (anche da te), poi uno vuoto; il deck scelto resta tale finche' e' valido
+function amPickNext() {
+  const cands = amPool().filter((i) => i !== AM.cur && amSide(i) !== amSide(AM.cur) && !amSnap(i).playing && !decks[i].loading);
+  if (!cands.length) { const any = amPool().find((i) => i !== AM.cur && amSide(i) !== amSide(AM.cur)); if (any != null) AM.nxt = any; return; }
+  const rank = (i) => (amSnap(i).loaded ? 0 : 1);
+  if (cands.includes(AM.nxt) && (rank(AM.nxt) === 0 || !cands.some((i) => rank(i) === 0))) return;
+  AM.nxt = cands.sort((a, b) => rank(a) - rank(b) || a - b)[0];
+}
 
 /* ---------------------------------------------------------------- coda */
 function camelotDistance(a, b) {
@@ -75,7 +85,7 @@ function amOrderTracks(rows, first) {
 // la coda parte dal brano che suona (o da quello selezionato) e segue l'elenco com'e' ordinato in tabella
 function amBuildQueue() {
   const rows = (typeof lib !== "undefined" && lib.rows) || [];
-  const playing = [0, 1].find((i) => amSnap(i).playing && amSnap(i).loaded);
+  const playing = amPool().find((i) => amSnap(i).playing && amSnap(i).loaded);
   const pth = playing != null ? amSnap(playing).path : null;
   const here = pth ? rows.find((t) => t.path === pth) : null;
   let q = amOrderTracks(rows, here ? here.id : playing == null ? lib.last : null);
@@ -87,7 +97,7 @@ function amBuildQueue() {
 function amSyncPreview() {
   if (AM.on) return;
   const rows = (typeof lib !== "undefined" && lib.rows) || [];
-  const pl = [0, 1].map((i) => (amSnap(i).playing && amSnap(i).loaded ? amSnap(i).path : "")).join("|");
+  const pl = amPool().map((i) => (amSnap(i).playing && amSnap(i).loaded ? amSnap(i).path : "")).join("|");
   const sig = [rows.length, rows[0]?.id, rows[rows.length - 1]?.id, AM.opt.order, AM.opt.loop, lib.last, pl].join("/");
   if (sig === AM.sig || AM.edited) { if (!AM.edited) AM.sig = sig; return; }
   AM.sig = sig; AM.queue = amBuildQueue().q; AM.idx = 0;
@@ -95,11 +105,11 @@ function amSyncPreview() {
 function amStart() {
   if (!((typeof lib !== "undefined" && lib.rows) || []).length) { toast("AUTOMIX: scegli prima una cartella o una playlist con dei brani"); amMsg("Nessun brano nella libreria: apri una cartella o una playlist"); amRender(); return; }
   amSyncPreview();
-  const playing = [0, 1].find((i) => amSnap(i).playing && amSnap(i).loaded);
+  const playing = amPool().find((i) => amSnap(i).playing && amSnap(i).loaded);
   if (playing != null) { const pth = amSnap(playing).path; AM.queue = AM.queue.filter((t) => t.path !== pth); }
   if (!AM.queue.length) { toast("AUTOMIX: la coda e' vuota"); amMsg("La coda e' vuota: trascina dei brani qui o premi «ripristina»"); amRender(); return; }
   AM.idx = 0; AM.mix = null; AM.ramp = null; AM.on = true; AM.busy = false;
-  AM.cur = playing ?? [0, 1].find((i) => !amSnap(i).loaded) ?? 0; AM.nxt = 1 - AM.cur;
+  AM.cur = playing ?? amPool().find((i) => !amSnap(i).loaded) ?? 0; AM.nxt = -1; amPickNext();
   amMsg(playing != null ? "In corso: il prossimo brano parte alla fine di quello che suona" : "Avvio…");
   amRender();
 }
@@ -149,6 +159,7 @@ async function amTick() {
     if (A.duration > 0 && A.pos >= A.duration - 0.6) return amPlayFresh();
     return;
   }
+  amPickNext();
   amAdoptManual();
   const next = amNext();
   if (!next) { if (A.duration - A.pos < 1.5 || !A.playing) return amStop("Automix terminato: la coda e' finita."); amMsg("Ultimo brano: la coda e' finita"); return; }

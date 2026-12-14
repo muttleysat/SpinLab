@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 0.5.0 — in sviluppo
+
+- **Pubblica su Mixcloud** (scheda STORICO): carica il set registrato (MP3/M4A, fino a 4 GB) con la tracklist della serata (modificabile), titolo, descrizione, fino a 5 tag, copertina e opzione privato. Usa un token personale «Read and write» creato su mixcloud.com/developers; barra di avanzamento e annullo.
+- **AUTOMIX sui quattro deck**: con il selettore 2|4 su 4 usa tutti i deck e prepara il brano successivo su un deck fermo dal lato opposto del crossfader (legge anche l'assegnazione A/B/T vera).
+- Ultrawide: i pad della batteria non sono più tagliati.
+
 ## 0.4.0 — 12 dicembre 2026
 
 ### Libreria

@@ -2,6 +2,12 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 0.5.0 — in development
+
+- **Publish on Mixcloud** (STORICO tab): uploads the recorded set (MP3/M4A, up to 4 GB) with the night's tracklist (editable), title, description, up to 5 tags, cover and a private option. Uses a personal «Read and write» API token created at mixcloud.com/developers; progress bar and cancel.
+- **AUTOMIX on four decks**: with the 2|4 selector on 4, it uses all decks, preparing the next track on a stopped deck on the opposite crossfader side (it also reads the real A/B/T assignment).
+- Ultrawide: the drum pads are no longer cut off.
+
 ## 0.4.0 — 12 December 2026
 
 ### Library

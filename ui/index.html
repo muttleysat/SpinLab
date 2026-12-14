@@ -140,7 +140,7 @@
     </div>
     <div class="pn" id="pn-history">
       <div class="histop"><select id="hisSes" title="Serata"></select><button id="hisNew" title="Chiude la serata e ne comincia una nuova">Nuova serata</button><button id="hisDel" title="Cancella la serata scelta dallo storico">Cancella</button></div>
-      <div class="histop"><button id="hisCopy" title="Copia la tracklist (tempo e «artista - titolo»), pronta da incollare su Mixcloud">Copia tracklist</button><button id="hisTxt" title="Salva un file di testo con tempo, orario, brano, tonalità, BPM e deck">Salva TXT</button><button id="hisCsv" title="Salva un file CSV (si apre in Excel) con tutti i dati">Salva CSV</button></div>
+      <div class="histop"><button id="hisCopy" title="Copia la tracklist (tempo e «artista - titolo»), pronta da incollare su Mixcloud">Copia tracklist</button><button id="hisTxt" title="Salva un file di testo con tempo, orario, brano, tonalità, BPM e deck">Salva TXT</button><button id="hisCsv" title="Salva un file CSV (si apre in Excel) con tutti i dati">Salva CSV</button><button id="hisMc" title="Carica il set registrato sul tuo account Mixcloud, con la tracklist di questa serata">Pubblica su Mixcloud</button></div>
       <div id="hisList" class="hislist"></div>
     </div>
     <div class="pn" id="pn-sampler">
@@ -269,6 +269,25 @@ SOFTWARE.</pre></details>
   <label>Salva in<div class="pathrow"><input id="recPath" readonly placeholder="Scegli dove salvare il file…"><button id="recPick">Scegli…</button></div></label>
   <div id="recErr" class="warn"></div>
   <div class="btns"><button id="recCancel">Annulla</button><button id="recGo" class="primary" disabled>● Avvia registrazione</button></div>
+</dialog>
+
+<dialog id="mcDlg">
+  <h2>Pubblica su Mixcloud</h2>
+  <p class="hint" style="margin-top:0">Carica sul tuo account la registrazione del set (MP3 o M4A, fino a 4 GB) con la tracklist della serata scelta nello STORICO. Il file va registrato prima (RECORD, meglio in MP3).</p>
+  <label>Token di Mixcloud<input id="mcToken" type="password" autocomplete="off" placeholder="Incolla qui il token personale «Read and write»"></label>
+  <p class="hint">Si crea una volta sola su mixcloud.com/developers, sezione «Personal access tokens» → «Create a token», con permesso «Read and write». Resta salvato solo su questo computer.</p>
+  <div style="margin:-4px 0 8px"><button id="mcOpen">Apri la pagina di Mixcloud</button></div>
+  <label>File audio<div class="pathrow"><input id="mcFile" readonly placeholder="Scegli la registrazione…"><button id="mcPickFile">Scegli…</button></div></label>
+  <label>Titolo<input id="mcName" maxlength="100"></label>
+  <label>Descrizione<textarea id="mcDesc" rows="2" maxlength="1000"></textarea></label>
+  <label>Tag (fino a 5, separati da virgola)<input id="mcTags" placeholder="house, deep house, dj set"></label>
+  <label>Copertina (facoltativa, fino a 10 MB)<div class="pathrow"><input id="mcPic" readonly placeholder="Nessuna"><button id="mcPickPic">Scegli…</button></div></label>
+  <label class="chk"><input type="checkbox" id="mcUnl"> Privato (solo chi ha il link)</label>
+  <label>Tracklist (un brano per riga: <i>mm:ss Artista - Titolo</i>; si può correggere)<textarea id="mcTrk" rows="7" spellcheck="false" data-noi18n></textarea></label>
+  <div id="mcInfo" class="hint"></div>
+  <div class="bar" id="mcBarBox" hidden><i id="mcBar" style="display:block;height:6px;width:0;background:var(--accent,#2bd)"></i></div>
+  <div id="mcErr" class="warn"></div>
+  <div class="btns"><button id="mcClose">Chiudi</button><button id="mcGo" class="primary">Pubblica</button></div>
 </dialog>
 
 <dialog id="audioDlg">

@@ -2152,6 +2152,7 @@ async function stopRecording() {
       return;
     }
     const r = await inv("rec_stop");
+    try { localStorage.setItem("spinlab.last_rec", r.path); } catch (e) { /* non e' grave */ }
     toast2(`Registrazione salvata: ${r.path} (${mmss(r.secs)}, ${(r.bytes / 1048576).toFixed(1)} MB)` + (r.dropped ? ` — attenzione: ${r.dropped} blocchi persi, il disco era troppo lento` : ""));
   } catch (e) { toast(String(e && e.message || e)); }
 }
