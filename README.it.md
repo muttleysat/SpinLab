@@ -6,7 +6,7 @@
 
 <img src="ui/assets/asio-logo-bw.png" alt="ASIO Compatible - ASIO is a registered trademark of Steinberg Media Technologies GmbH" width="110" align="right">
 
-**Software libero e gratuito** (licenza GNU GPL 3.0) per DJ con due deck, mixer, effetti, separazione in stem, batteria, campionatore, **uscita video** per schermi e proiettori (con transizioni, visualizzazioni e registrazione del set in MP4), registrazione del master, **skin** e colori a scelta e supporto per qualsiasi controller MIDI. Per Windows e macOS.
+**Software libero e gratuito** (licenza GNU GPL 3.0) per DJ con due o quattro deck, mixer, effetti, separazione in stem, batteria, step sequencer, campionatore, **uscita video** per schermi e proiettori (con transizioni, visualizzazioni e registrazione del set in MP4), registrazione del master, **skin** e colori a scelta e supporto per qualsiasi controller MIDI. Per Windows e macOS.
 
 **Versione attuale: 0.2.0** per Windows e macOS (Apple Silicon) — scarica dalle [Release](https://github.com/muttleysat/SpinLab/releases); le novità sono in [CHANGELOG.it.md](CHANGELOG.it.md).
 
@@ -34,13 +34,15 @@ SpinLab è gratuito. Se ti è utile puoi offrire una **donazione libera** con [P
 ## Cosa sa fare
 
 ### Deck
-- Due deck con forma d'onda a colori a scorrimento e panoramica dell'intero brano; scrub con il mouse sulla forma d'onda o sul piatto (scratch).
+- **Due o quattro deck** (selettore in alto: con quattro, ogni lato ha due deck impilati e un solo set di comandi puntato su uno dei due, più un mixer a 4 canali) con forma d'onda a colori a scorrimento e panoramica dell'intero brano; scrub con il mouse sulla forma d'onda o sul piatto (scratch).
 - **PLAY**, **CUE** (tenuto premuto fa ascoltare dal punto di cue), **SYNC** di tempo e fase che resta attivo cambiando brano.
 - Pitch con escursione **±4, 8, 16, 50, 100%**; **→0** riporta il pitch a zero gradualmente, senza scatti.
 - **KEY LOCK** (tonalità ferma cambiando velocità), cambio di tonalità per semitoni e per passi della ruota Camelot.
 - **8 hot cue** per deck, **BEAT JUMP**, **LOOP ROLL**, **freno, spinback, reverse** e **SLIP**; **QUANTIZE** sui battiti.
 - Loop con dimezza/raddoppia, IN e OUT.
 - Conto alla rovescia che lampeggia in rosso negli ultimi 20 secondi del brano.
+- **Conto alla rovescia DROP**: «DROP TRA n battute» sulla waveform quando la prossima sezione è a 8 battute o meno (si può spegnere).
+- **Suggerimento armonico**: quando due brani sono vicini sulla ruota Camelot, SpinLab propone il semitono (fino a ±2) che li rende compatibili, con i pulsanti **− / +** per il cambio manuale di semitono.
 - Forme d'onda verticali tra i fader, per lo scratch.
 
 ### Analisi e griglia dei battiti
@@ -50,7 +52,8 @@ SpinLab è gratuito. Se ti è utile puoi offrire una **donazione libera** con [P
 - Correzioni rapide: dimezza o raddoppia il BPM, **ANCHOR** per spostare la griglia sul battito sotto la testina, ripristino.
 
 ### Mixer
-- Due canali con fader, **EQ a tre bande**, **filtro** e meter a LED; **crossfader**.
+- Due canali (quattro con quattro deck) con fader, **EQ a tre bande**, **filtro** e meter a LED; **crossfader**.
+- **Z-MIX**: il crossfader diventa una **transizione con gli stem** (prima la batteria, poi voce e melodia, scambio dei bassi sul battito), in cinque stili, anche con gli stem in tempo reale.
 - **AUTO GAIN**: ogni brano caricato prende la stessa sonorità di quello che suona.
 - **Cuffie** con preascolto (PFL) per canale, **CUE MIX** e volume dedicato; uscita cuffie su un'altra scheda o sui canali 3-4 della stessa.
 
@@ -69,6 +72,7 @@ SpinLab è gratuito. Se ti è utile puoi offrire una **donazione libera** con [P
 
 ### Batteria e campionatore
 - **DRUMS**: 16 pad con campioni, dalla tastiera, dal mouse o dai pad MIDI; inviluppo **ADSR**, **reverse**, gate, aftertouch, intonazione, gruppi choke; un intero kit si carica trascinandolo.
+- **Step sequencer (SEQ)** per la batteria: fino a 64 step, suddivisione da 1/4 a 1/32 **e lunghezza per ogni riga**, reverse per step, volume per riga, mandata FX, start/stop anche dalla barra in alto; i campioni si ricordano al riavvio.
 - **SAMPLER**: un banco di 8 pad per ogni deck, per suoni lunghi e loop; con **SYNC** ogni banco segue tempo e battuta del suo deck, anche con due brani a BPM diversi.
 
 ### Video

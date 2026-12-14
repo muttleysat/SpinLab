@@ -88,7 +88,7 @@ Ogni deck mostra due waveform: quella grande (zoom, scorre) e quella piccola (pa
 
 ### Scrub
 
-Tieni premuto il mouse sulla waveform grande e trascina: il brano segue come un disco (un trascinamento a sinistra avanza). Anche il piatto si può girare con il mouse. Sulla waveform piccola un clic porta la testina in quel punto.
+Tieni premuto il mouse sulla waveform grande e trascina: il brano segue come un disco (un trascinamento a sinistra avanza). Anche il piatto si può girare con il mouse. Sulla waveform piccola un clic porta la testina esattamente in quel punto; **Alt + clic** salta invece all'inizio della sezione cliccata.
 
 ### Griglia e tonalità
 
@@ -101,6 +101,8 @@ La griglia dei battiti viene calcolata dall'analisi e, quando possibile, affinat
   - **QUANTIZE** come il pulsante QUANT.
 - **QUANT** fa agganciare cue, loop, roll e hot cue ai battiti della griglia.
 - **KEY** apre la tonalità: **KEY LOCK** tiene la tonalità quando cambi il pitch, il passo Camelot ±1 e le correzioni di mezzo tono.
+- **− / +** ai lati della tonalità, sulla testata del deck, spostano il brano di **un semitono** per volta (tasto destro: torna all'originale). Si illuminano quando il brano è spostato.
+- **Suggerimento armonico.** Se due brani non sono compatibili sulla ruota Camelot ma lo diventano spostandone uno di **non più di 2 semitoni**, sotto la tonalità del deck compare un'etichetta gialla («−2 st», «+1 st»…) con il semitono giusto. Un clic lo applica. Il suggerimento riguarda il deck che non sta suonando (o, se suonano entrambi, quello di numero più alto) rispetto al deck che suona.
 
 ### I pad
 
@@ -139,6 +141,10 @@ SpinLab divide ogni brano in **sezioni** (intro, verse, pre-chorus, chorus, brid
 
 **Loop agganciato ai kick.** Con **QUANTIZE** acceso, inizio e fine di un loop si agganciano all'attacco del **kick più vicino** (entro 40 ms) con la stessa fase, così quando il loop riparte non si sente un secondo kick sovrapposto.
 
+### Conto alla rovescia DROP
+
+Sulla waveform grande, quando la prossima sezione (un drop, un chorus…) è a **8 battute o meno**, compare «NOME TRA n battute» con 8 segmenti che si spengono man mano. Il pulsante **DROP** in alto a destra della waveform lo accende o lo spegne (la scelta resta).
+
 ---
 
 ## Il mixer, le cuffie e il preascolto
@@ -148,6 +154,23 @@ Ogni canale ha fader, EQ a tre bande (**HI**, **MID**, **LOW**), **FILTER** e un
 **AUTO GAIN** porta un brano appena caricato alla stessa sonorità di quello che sta suonando. **AUTO STEM** separa in anticipo gli stem di ogni brano caricato.
 
 **Cuffie.** I pulsanti **1** e **2** in alto accendono il preascolto (PFL) dei canali. **CUE MIX** dosa tra i due lati, **PHONES** è il volume. Il PFL si accende anche dall'icona delle cuffie sul piatto.
+
+
+**Z-MIX.** Il pulsante **Z-MIX** (in alto nel mixer, con la freccia per lo stile) fa del crossfader una **transizione con gli stem**: spostandolo da A a B entrano la batteria, poi la voce e la melodia di B mentre escono quelle di A, e i bassi si scambiano sul battito. Spento è un crossfader normale. Funziona anche con gli stem in tempo reale (dove non sono ancora pronti suona il brano intero) e le manopole degli stem seguono la transizione. Gli stili sono cinque: **Classica**, **Bass swap**, **Batteria prima**, **Voce libera** e **Taglio sulla frase**.
+
+---
+
+## Quattro deck
+
+Il selettore **DECK 2 | 4** in alto sceglie il numero di deck; la scelta resta. Con **2 deck** tutto è come sempre.
+
+Con **4 deck** ogni lato ha due deck impilati: a sinistra 1 e 3, a destra 2 e 4. Ognuno ha la sua testata (**LOAD**, tonalità, BPM, tempo, **SYNC**), la sua waveform con scrub e il suo blocco **CUE, PLAY, ⚓, GRID** e cuffie. Sotto c'è **un solo set di comandi** per lato (pad, ZOLTHAR, beat jump, loop, pitch e **KEY**) che i pulsanti **1 | 3** e **2 | 4** di «COMANDI DECK» puntano su uno dei due deck; un clic sul numero grande di un deck fa lo stesso. Il deck puntato ha il bordo illuminato.
+
+- **Mixer a 4 canali**: ai lati i canali del deck puntato (filtro, EQ ed FX), al centro quelli compatti dell'altro deck di ogni lato. Sotto ogni canale **A / B / T** assegna il canale al lato A, al lato B o lo lascia sempre aperto (THRU).
+- Ogni deck ha **un colore suo**: il primo quello del tema, poi arancione, azzurro e verde.
+- Gli **stem** tornano nel pannello STEMS e gli **FX** hanno la loro scheda **FX**; il campionatore resta pulito.
+- Anche i pulsanti delle cuffie e quelli di caricamento nella libreria passano a quattro.
+- Nella vista LIBRARY, nel cockpit, sul telefono e con le waveform verticali o in parallelo restano i deck 1 e 2. AUTOMIX lavora con i deck 1 e 2.
 
 ---
 
@@ -251,6 +274,17 @@ Pad per suoni più lunghi e loop. **Ogni deck ha il suo banco di 8 pad**: il sel
 - **Tasto destro:** loop acceso o spento, stop, BPM del campione (scritto a mano, ÷2, ×2), sostituisci.
 - **SYNC.** I pad di un banco seguono il **loro deck**: partono sul battito successivo, si allungano o si accorciano sul suo tempo (senza cambiare tonalità) e restano agganciati alla **battuta**: se lanci un loop sul 3 del brano, entra al suo 3, così cassa e rullante cadono al posto giusto. Seguono anche una griglia **flessibile** e si riallineano subito dopo un salto del brano (hot cue, beat jump). Se il deck del banco è fermo seguono il deck che suona. Lo stesso loop caricato nel banco del deck 1 e in quello del deck 2 resta a tempo con due brani a BPM diversi.
 - **BPM del campione.** Si legge dal nome del file quando c'è (per esempio `electro-drums_132bpm.wav`), altrimenti si calcola; un campione che dura un numero intero di battiti è un loop e parte dal suo inizio. Il loop segue la griglia del deck: se la griglia del brano non cade sui colpi, sistemala prima (vedi [Griglia e tonalità](#griglia-e-tonalità)).
+
+---
+
+## Sequencer
+
+La scheda **SEQ** è uno step sequencer per la batteria: una riga per ognuno dei 16 pad della batteria, che suonano i campioni caricati nei pad.
+
+- **Griglia.** Fino a **64 step**, con suddivisione da 1/4 a 1/32. **Ogni riga può avere la sua suddivisione e la sua lunghezza** (pulsante a sinistra della riga): per esempio i charleston in 1/32 sopra una cassa in 1/4. Un clic accende o spegne lo step; il tasto destro (o Alt + clic) apre il menu dello step, con il **reverse** del campione.
+- **Campioni.** Si caricano dal pad o trascinando un file sulla riga; ogni riga ha il suo **volume**. I percorsi dei campioni si **ricordano** al riavvio.
+- **Tempo.** Segue il deck guida (o il tempo di Link) e parte a tempo; **START / STOP** è nella scheda e anche in alto (indicatore **SEQ**), così si ferma anche dalla scheda MIXER.
+- **Mandata FX.** Una barra invia il suono del sequencer agli effetti.
 
 ---
 

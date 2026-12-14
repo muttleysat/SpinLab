@@ -88,7 +88,7 @@ Each deck shows two waveforms: the large one (zoomed, scrolling) and the small o
 
 ### Scrub
 
-Hold the mouse on the large waveform and drag: the track follows like a record (dragging to the left moves forward). The platter can also be turned with the mouse. On the small waveform a click moves the playhead to that point.
+Hold the mouse on the large waveform and drag: the track follows like a record (dragging to the left moves forward). The platter can also be turned with the mouse. On the small waveform a click moves the playhead exactly to that point; **Alt + click** jumps instead to the start of the clicked section.
 
 ### Beatgrid and key
 
@@ -101,6 +101,8 @@ The beatgrid is computed by the analysis and, when possible, refined by a neural
   - **QUANTIZE** like the QUANT button.
 - **QUANT** snaps cues, loops, rolls and hot cues to the beats of the grid.
 - **KEY** opens the key panel: **KEY LOCK** keeps the key when you change the pitch, Camelot step ±1 and semitone corrections.
+- **− / +** beside the key, in the deck header, shift the track by **one semitone** at a time (right-click: back to the original). They light up while the track is shifted.
+- **Harmonic suggestion.** If two tracks are not compatible on the Camelot wheel but become so by shifting one of them by **no more than 2 semitones**, a yellow tag («−2 st», «+1 st»…) with the right semitone appears under the deck's key. One click applies it. The suggestion is for the deck that is not playing (or, if both play, the higher-numbered one) against the deck that is playing.
 
 ### The pads
 
@@ -139,6 +141,10 @@ SpinLab splits every track into **sections** (intro, verse, pre-chorus, chorus, 
 
 **Loop snapped to kicks.** With **QUANTIZE** on, the start and end of a loop snap to the attack of the **nearest kick** (within 40 ms) with the same phase, so when the loop restarts you don't hear a second kick on top.
 
+### DROP countdown
+
+On the large waveform, when the next section (a drop, a chorus…) is **8 bars away or less**, «NAME IN n bars» appears with 8 segments that go out one by one. The **DROP** button at the top right of the waveform turns it on or off (the choice is remembered).
+
 ---
 
 ## The mixer, headphones and pre-listen
@@ -148,6 +154,23 @@ Each channel has a fader, 3-band EQ (**HI**, **MID**, **LOW**), **FILTER** and a
 **AUTO GAIN** brings a newly loaded track to the same loudness as the one playing. **AUTO STEM** separates in advance the stems of every loaded track.
 
 **Headphones.** Buttons **1** and **2** at the top turn on the pre-listen (PFL) of the channels. **CUE MIX** balances between the two sides, **PHONES** is the volume. PFL can also be turned on from the headphone icon on the platter.
+
+
+**Z-MIX.** The **Z-MIX** button (at the top of the mixer, with the arrow for the style) turns the crossfader into a **stem transition**: moving it from A to B brings in B's drums, then its vocals and melody while A's go out, and the basses swap on the beat. Off, it is a normal crossfader. It also works with real-time stems (where they are not ready yet the whole track plays) and the stem knobs follow the transition. There are five styles: **Classic**, **Bass swap**, **Drums first**, **Free vocals** and **Cut on the phrase**.
+
+---
+
+## Four decks
+
+The **DECK 2 | 4** selector at the top chooses the number of decks; the choice is remembered. With **2 decks** everything is as usual.
+
+With **4 decks** each side has two stacked decks: 1 and 3 on the left, 2 and 4 on the right. Each has its own header (**LOAD**, key, BPM, time, **SYNC**), its own waveform with scrub and its own **CUE, PLAY, ⚓, GRID** and headphones block. Below there is **a single set of controls** per side (pads, ZOLTHAR, beat jump, loop, pitch and **KEY**) that the **1 | 3** and **2 | 4** buttons of «COMANDI DECK» point at one of the two decks; clicking a deck's big number does the same. The deck being controlled has a lit border.
+
+- **4-channel mixer**: the channels of the controlled deck on the sides (filter, EQ and FX), the compact ones of the other deck of each side in the middle. Under each channel **A / B / T** assigns it to side A, side B or leaves it always open (THRU).
+- Every deck has **its own colour**: the first one the theme's, then orange, light blue and green.
+- The **stems** go back to the STEMS panel and the **FX** have their own **FX** tab; the sampler stays clean.
+- The headphone buttons and the load buttons in the library also go to four.
+- In the LIBRARY view, in the cockpit, on the phone and with the vertical or parallel waveforms decks 1 and 2 stay. AUTOMIX works with decks 1 and 2.
 
 ---
 
@@ -251,6 +274,17 @@ Pads for longer sounds and loops. **Each deck has its own bank of 8 pads**: the 
 - **Right click:** loop on or off, stop, sample BPM (typed in, ÷2, ×2), replace.
 - **SYNC.** The pads of a bank follow **their deck**: they start on the next beat, stretch or shrink to its tempo (without changing key) and stay locked to the **bar**: if you launch a loop on beat 3 of the track, it comes in on its own beat 3, so kick and snare land in the right place. They also follow a **flexible** grid and line up again straight after a jump in the track (hot cue, beat jump). If the bank's deck is stopped they follow the playing deck. The same loop loaded in deck 1's bank and in deck 2's bank stays in time with two tracks at different BPM.
 - **Sample BPM.** It is read from the file name when there is one (for example `electro-drums_132bpm.wav`), otherwise it is computed; a sample lasting a whole number of beats is a loop and starts from its beginning. The loop follows the deck's grid: if the track's grid doesn't sit on the beats, fix it first (see [Beatgrid and key](#beatgrid-and-key)).
+
+---
+
+## Sequencer
+
+The **SEQ** tab is a step sequencer for the drums: one row for each of the 16 drum pads, which play the samples loaded in the pads.
+
+- **Grid.** Up to **64 steps**, with a division from 1/4 to 1/32. **Every row can have its own division and length** (button at the left of the row): for instance hi-hats in 1/32 over a kick in 1/4. A click turns a step on or off; right-click (or Alt + click) opens the step menu, with the sample **reverse**.
+- **Samples.** They are loaded from the pad or by dragging a file onto the row; every row has its own **volume**. The sample paths are **remembered** at restart.
+- **Tempo.** It follows the leader deck (or Link's tempo) and starts in time; **START / STOP** is in the tab and also at the top (the **SEQ** indicator), so it can be stopped from the MIXER tab too.
+- **FX send.** A bar sends the sequencer's sound to the effects.
 
 ---
 

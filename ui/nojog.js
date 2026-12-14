@@ -83,7 +83,7 @@
     btns.forEach((b) => home(b, plat, b.nextSibling));
     // pad con dentro il box di ZOLTHAR al posto dei 4/8 pad
     if (pad) { addTabs(deck, pad); d.append(pad); if (sec) pad.querySelector(".hcgrid")?.after(sec); }
-    d.append(addStems(deck));
+    if (!four()) d.append(addStems(deck));
     if (loop) d.append(loop);
     // ANCHOR / GRID / cuffia in colonna, accanto a CUE sopra PLAY, a loro volta accanto a SYNC e KEY
     const tg = document.createElement("div"); tg.className = "tgroup";
@@ -93,6 +93,15 @@
     deck.querySelector(".dmain").append(tg);
     plat.append(d);
     window.padTabsSync(+deck.dataset.i); syncStems();
+  }
+
+  const four = () => document.body.classList.contains("l4");
+  /* con 4 deck la striscia degli stem lascia il deck (resta nel pannello STEMS); con 2 deck torna dov'era */
+  function stemsInDeck(deck) {
+    const d = deck.querySelector(".platter > .pdock"); if (!d) return;
+    const has = d.querySelector(":scope > .stmini");
+    if (four() && has) has.remove();
+    else if (!four() && !has) { const loop = d.querySelector(":scope > .loopc"); const box = addStems(deck); if (loop) d.insertBefore(box, loop); else d.append(box); syncStems(); }
   }
 
   function undock(deck) {
@@ -124,17 +133,28 @@
     }
   }
 
+  /* con 4 deck gli FX hanno la loro scheda (FX) e il sampler resta pulito */
+  function fx4(on) {
+    const box = document.getElementById("fxbox"), pane = document.getElementById("pn-fx"); if (!box || !pane) return;
+    if (on) { if (box.parentNode !== pane) { fxTab(false); pane.append(box); } }
+    else if (box.parentNode === pane) { const lib = document.getElementById("libInfo"); lib.parentNode.insertBefore(box, lib); }
+  }
+
   function apply(on) {
     document.body.classList.toggle("nojog", on);
-    fxTab(on);
-    document.querySelectorAll(".deck").forEach((deck) => (on ? dock(deck) : undock(deck)));
+    fx4(four());
+    fxTab(on && !four());
+    document.querySelectorAll(".deck").forEach((deck) => { if (on) { dock(deck); stemsInDeck(deck); } else undock(deck); });
     requestAnimationFrame(() => { window.dispatchEvent(new Event("resize")); });
   }
 
+  /* con 4 deck il set di comandi sta fuori dalla scheda del deck: lo si rimette a posto mentre si sposta il resto, poi lo si ripiazza */
+  const run = (on) => { window.homeDmain?.(); apply(on); window.placeDmain?.(); };
+  window.nojogRefresh = () => run(isOn());
   window.addEventListener("DOMContentLoaded", () => {
     const chk = document.getElementById("noJog");
-    if (chk) { chk.checked = isOn(); chk.onchange = () => { try { localStorage.setItem(KEY, chk.checked ? "1" : "0"); } catch (e) {} apply(chk.checked); }; }
-    apply(isOn());
+    if (chk) { chk.checked = isOn(); chk.onchange = () => { try { localStorage.setItem(KEY, chk.checked ? "1" : "0"); } catch (e) {} run(chk.checked); }; }
+    run(isOn());
   });
-  if (document.readyState !== "loading") { const chk = document.getElementById("noJog"); if (chk) { chk.checked = isOn(); chk.onchange = () => { try { localStorage.setItem(KEY, chk.checked ? "1" : "0"); } catch (e) {} apply(chk.checked); }; } apply(isOn()); }
+  if (document.readyState !== "loading") { const chk = document.getElementById("noJog"); if (chk) { chk.checked = isOn(); chk.onchange = () => { try { localStorage.setItem(KEY, chk.checked ? "1" : "0"); } catch (e) {} run(chk.checked); }; } run(isOn()); }
 })();

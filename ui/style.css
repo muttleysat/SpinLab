@@ -2052,3 +2052,121 @@ body:not(.cockpit):not(.mob) #top .knobwrap.sm { gap: 1px; font-size: 7px; lette
 body:not(.cockpit):not(.mob) #top .knobwrap.sm .knob { width: 25px; height: 25px; }
 body:not(.cockpit):not(.mob) #top .knobwrap.sm .knob::before { inset: 3px; }
 body:not(.cockpit):not(.mob) #top .knobwrap.sm .knob::after { top: 4px; height: 5px; transform-origin: 50% 8.5px; }
+
+/* ===== 2 / 4 DECK ===== */
+.deck.lhid { display: none !important; }
+.lay, .mctl, .dsel { display: none; }
+.dsel { align-items: center; gap: 0; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; flex: none; }
+.dsel span { padding: 0 7px; font-size: 9px; letter-spacing: 1px; color: var(--dim); }
+.dsel button { padding: 5px 9px; font-weight: 800; font-size: 11px; border: 0; border-radius: 0; background: transparent; color: var(--dim); }
+.dsel button.on { background: var(--accent); color: #001018; }
+body:not(.mob):not(.cockpit) .dsel { display: flex; }
+body.l4 .lay { display: flex; flex: none; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; align-self: center; }
+body.l4 .lay button { padding: 4px 9px; font-weight: 800; font-size: 11px; border: 0; border-radius: 0; background: transparent; color: var(--dim); }
+body.l4 .lay button.on { background: var(--accent); color: #001018; }
+/* i due deck di ogni lato, impilati: testata + forma d'onda con scrub + il blocco CUE / PLAY / ANCHOR / GRID / cuffia (lo stesso di sempre);
+   sotto un solo set di comandi (pad, loop, pitch...) puntato sul deck scelto */
+.deck.dctl { display: none; }
+body.l4 .deck.dctl { display: grid; order: 3; flex: 1.5 1 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
+body.l4 .deck.dctl > .lay { align-self: start; justify-self: start; }
+body.l4 .deck.dctl .lay span { padding: 4px 8px; font-size: 9px; letter-spacing: 1px; color: var(--dim); align-self: center; }
+body.l4 .deck:not(.dctl) { order: 1; flex: 1 1 0; min-height: 150px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 46px minmax(34px, 1fr) 18px; gap: 5px 10px; padding: 6px 10px 8px; }
+body.l4 .deck:not(.dctl) > .dhead { grid-column: 1 / -1; grid-row: 1; }
+body.l4 .deck:not(.dctl) > .wv:nth-child(2) { grid-column: 1; grid-row: 2; }
+body.l4 .deck:not(.dctl) > .wv:nth-child(3) { grid-column: 1; grid-row: 3; }
+body.l4 .deck:not(.dctl) > :is(.dmain, .vpv, .vslot) { display: none; }
+body.l4 .deck:not(.dctl) > .tgroup { grid-column: 2; grid-row: 2 / 4; align-self: center; display: grid; grid-template-columns: auto auto; gap: 4px; align-items: center; justify-items: center; }
+body.l4 .deck:not(.dctl) > .tgroup .transport { display: contents; }
+body.l4 .deck:not(.dctl) > .tgroup .transport .rbtn { width: 46px; height: 32px; border-radius: 9px; font-size: 11px; border-width: 1.5px; } body.l4 .deck:not(.dctl) > .tgroup .transport .rbtn svg { width: 16px; height: 16px; }
+body.l4 .deck:not(.dctl) > .tgroup .tbtns { grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: row; gap: 6px; justify-content: center; } body.l4 .deck:not(.dctl) > .tgroup .tbtns .pbtn { width: 26px; height: 26px; font-size: 9px; } body.l4 .deck:not(.dctl) > .tgroup .tbtns .pbtn svg { width: 14px; height: 14px; }
+body.l4 .deck:not(.dctl) .lay { display: none; }
+body.l4 .deck:not(.dctl) .art { width: 38px; height: 38px; font-size: 16px; cursor: pointer; }
+body.l4 .deck:not(.dctl) .dhead { gap: 8px; }
+body.l4 .deck:not(.dctl) .clock2 span, body.l4 .deck:not(.dctl) .kv small { display: none; }
+body.l4 .deck:not(.dctl) .mctl { display: flex; margin-left: auto; flex: none; }
+body.l4 .deck.act:not(.dctl) { border-color: color-mix(in srgb, var(--c) 70%, var(--line)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 25%, transparent); }
+.mctl button { padding: 2px 9px; font-size: 10px; letter-spacing: 1px; border-radius: 6px; height: 26px; }
+.mctl button.on { background: var(--c); color: #001018; border-color: var(--c); }
+/* mixer a 4 canali: ai lati i canali del deck attivo (con filtro, EQ ed FX), al centro quelli compatti dell'altro deck di ogni lato */
+.xfa { display: none; }
+body.l4 .xfa { display: block; width: 34px; padding: 2px 0; font-size: 10px; font-weight: 800; letter-spacing: .5px; border-radius: 6px; color: var(--c); }
+body.l4 #stage { grid-template-columns: minmax(0, 1fr) 372px minmax(0, 1fr); }
+body.l4 #strips { grid-template-columns: 1fr auto auto auto auto 1fr; }
+body.l4 .strip:not(.lcomp)[data-i="0"] .kcol, body.l4 .strip:not(.lcomp)[data-i="2"] .kcol { grid-column: 1; }
+body.l4 .strip:not(.lcomp)[data-i="0"] .mcol, body.l4 .strip:not(.lcomp)[data-i="2"] .mcol { grid-column: 2; }
+body.l4 .strip:not(.lcomp)[data-i="1"] .mcol, body.l4 .strip:not(.lcomp)[data-i="3"] .mcol { grid-column: 5; }
+body.l4 .strip:not(.lcomp)[data-i="1"] .kcol, body.l4 .strip:not(.lcomp)[data-i="3"] .kcol { grid-column: 6; }
+body.l4 .strip.lcomp[data-i="0"] .mcol, body.l4 .strip.lcomp[data-i="2"] .mcol { grid-column: 3; }
+body.l4 .strip.lcomp[data-i="1"] .mcol, body.l4 .strip.lcomp[data-i="3"] .mcol { grid-column: 4; }
+body.l4 .strip.lcomp .kcol { display: none; }
+body.l4 .strip.lcomp .mcol { opacity: .82; } body.l4 .strip.lcomp .meter.vert { width: 8px; }
+body.l4 .strip.lcomp .hpbtn { width: 28px; height: 28px; }
+body:not(.l4) .strip.lhid > * { display: none; }
+/* con 2 deck le cose dei deck 3 e 4 non compaiono */
+body:not(.d4) #hpBtns button[data-pfl="2"], body:not(.d4) #hpBtns button[data-pfl="3"], body:not(.d4) .ld button[data-d="2"], body:not(.d4) .ld button[data-d="3"], body:not(.d4) #tgt button[data-t="2"], body:not(.d4) #tgt button[data-t="3"] { display: none; }
+.vwv[data-i="2"], .vwv[data-i="3"] { display: none; }
+/* 4 deck: il riquadro comune prende lo spazio che serve (le waveform si dividono il resto), non esce dal suo lato e con ZOLTHAR non copre il pitch */
+body.l4 .side { overflow: hidden; }
+body.l4 .deck.dctl { flex: 0 1 auto; min-height: 250px; overflow: hidden; }
+body.l4 .deck.dctl .rcol [data-r="sync"] { display: none; }
+body.l4 .deck.dctl .rcol { gap: 5px; } body.l4 .deck.dctl .rcol [data-r="range"] { height: 28px; }
+body.l4 .deck.dctl.sec-on .pdock > .card:first-child, body.l4 .deck.dctl.rev.sec-on .pdock > .card:first-child { width: 100%; max-width: none; margin: 0; align-self: stretch; }
+/* 4 deck, ancora: il fader del pitch con un'altezza sua (cosi' sta tutto nel riquadro); STEMS torna nel pannello a destra e FX resta solo li' */
+body.l4 .deck.dctl { min-height: 0; }
+body.l4 .deck.dctl .pf { flex: none; height: 104px; min-height: 0; }
+body.l4.nojog #pn-stems > .stemrow { display: grid !important; flex: 0 0 auto; }
+body.l4.nojog #pn-stems > .presets { display: flex !important; }
+/* le schede del pannello scorrono da sole se non c'e' spazio, cosi' l'FX sotto non viene coperto */
+body.l4:not(.ultrawide) #rpanel .pn.on { overflow: hidden auto; }
+body.l4:not(.ultrawide) #rpanel > .fxbox { flex: none; }
+/* 4 deck: in tutti e due i riquadri comuni il pitch sta a destra, in alto (il selettore COMANDI DECK galleggia sopra i pad) */
+body.l4 .deck.dctl { grid-template-rows: minmax(0, 1fr); padding: 6px 10px; }
+body.l4 .deck.dctl > .lay { position: absolute; top: 6px; left: 10px; z-index: 3; }
+body.l4.nojog .deck.dctl.dctl .dmain { grid-template-columns: minmax(0, 1fr) 96px; max-width: none; margin: 0; gap: 12px; }
+body.l4.nojog:not(.cockpit) .deck.dctl.dctl .platter { order: 1; } body.l4.nojog:not(.cockpit) .deck.dctl.dctl .rcol { order: 2; }
+body.l4 .deck.dctl .pdock { padding-top: 32px; }
+body.l4 .deck.dctl .pf { height: 98px; }
+/* pulsanti del pitch piu' piccoli (±, →0, KEY) per dare piu' corsa al fader */
+body.l4 .deck.dctl .rcol { gap: 4px; }
+body.l4 .deck.dctl .rcol .rbtn2, body.l4 .deck.dctl .rcol [data-r="range"] { height: 22px; min-height: 0; padding: 0 8px; font-size: 10px; letter-spacing: .5px; border-radius: 6px; }
+body.l4 .deck.dctl .rcol .pval { font-size: 11px; }
+body.l4 .deck.dctl .pf { height: 128px; }
+/* pitch compatto: →0 e KEY affiancati sulla stessa riga, cosi' restano visibili sotto il fader */
+body.l4 .deck.dctl .rcol { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start; justify-items: stretch; }
+body.l4 .deck.dctl .rcol > [data-r="range"], body.l4 .deck.dctl .rcol > .pf, body.l4 .deck.dctl .rcol > .pval { grid-column: 1 / -1; }
+body.l4 .deck.dctl .rcol > .pf { height: 106px; justify-content: center; }
+body.l4 .deck.dctl .rcol .pval { text-align: center; }
+body.l4 .deck.dctl .rcol > [data-r="tzero"], body.l4 .deck.dctl .rcol > [data-r="keybtn"] { padding: 0 2px; }
+body.l4 .deck.dctl .rcol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; min-width: 0; }
+body.l4 .deck.dctl .rcol .rbtn2 { width: 100%; min-width: 0; }
+body.l4.nojog .deck.dctl.dctl .dmain { grid-template-columns: minmax(0, 1fr) 104px; }
+/* scheda FX (solo con 4 deck) */
+.fx4tab { display: none; } body.l4 .fx4tab { display: block; }
+body.l4 #pn-fx > .fxbox { margin: 0; flex: 1; min-height: 0; overflow: auto; }
+/* 4 deck: pad e schede piu' bassi, cosi' sotto restano visibili i comandi del loop */
+body.l4 .deck.dctl .pdock { padding-top: 27px; gap: 5px; }
+body.l4.nojog .deck.dctl .pdock .hcgrid { gap: 4px; }
+body.l4.nojog .deck.dctl .pdock .hcgrid button { height: 22px; font-size: 12px; }
+body.l4 .deck.dctl .padtabs button { height: 22px; }
+body.l4.nojog .deck.dctl .pdock .card { padding: 5px 8px; }
+body.l4.nojog .deck.dctl .pdock .card .ch { margin-bottom: 4px; }
+body.l4.nojog .deck.dctl .pdock .prow { margin-top: 2px; }
+body.l4.nojog .deck.dctl .pdock .loopc .lr button, body.l4.nojog .deck.dctl .pdock .loopc .lsz, body.l4.nojog .deck.dctl .pdock .loopc .io button { height: 24px; }
+body.l4 .deck.dctl > .lay { top: 4px; } body.l4 .deck.dctl .lay button { padding: 2px 9px; } body.l4 .deck.dctl .lay span { padding: 2px 8px; }
+/* 4 deck: le waveform cedono un po' di altezza al riquadro dei comandi (con il loop sempre visibile); i pad non si stirano piu' sull'altezza del pitch */
+body.l4 .deck:not(.dctl) { min-height: 128px; }
+body.l4 .deck.dctl { flex-shrink: 0; }
+body.l4.nojog .deck.dctl .pdock { flex: none; justify-content: flex-start; }
+body.l4 .deck.dctl .rcol > .pf { height: 96px; }
+/* 4 deck: il loop e' piccolo e sta dentro la scheda dei pad, in basso a destra (accanto a QUANT), cosi' non ruba altezza alle waveform */
+body.l4 .deck:not(.dctl) { min-height: 100px; }
+body.l4.nojog .deck.dctl .pdock { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 5px; }
+body.l4.nojog .deck.dctl .pdock > .card:first-child { grid-area: 1 / 1; }
+body.l4.nojog .deck.dctl:not(.sec-on) .pdock > .loopc { grid-area: 1 / 1; align-self: end; justify-self: end; width: auto; margin: 0 6px 4px 0; padding: 0; background: none; border: 0; box-shadow: none; z-index: 2; gap: 6px; }
+body.l4.nojog .deck.dctl .pdock .loopc .lr { flex: none; grid-template-columns: 24px 38px 24px; gap: 3px; }
+body.l4.nojog .deck.dctl .pdock .loopc .io { width: auto; gap: 3px; display: flex; }
+body.l4.nojog .deck.dctl .pdock .loopc .io button { width: 38px; padding: 0; }
+body.l4.nojog .deck.dctl .pdock .loopc .lr button, body.l4.nojog .deck.dctl .pdock .loopc .lsz, body.l4.nojog .deck.dctl .pdock .loopc .io button { height: 22px; font-size: 11px; padding: 0; }
+body.l4.nojog .deck.dctl .pdock .loopc .ch { font-size: 9px; }
+/* 4 deck: il riquadro dei comandi ha un'altezza sua (200 px) e il resto va alle waveform */
+body.l4 .deck.dctl { flex: 0 1 200px; }

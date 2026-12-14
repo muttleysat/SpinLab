@@ -6,7 +6,7 @@
 
 <img src="ui/assets/asio-logo-bw.png" alt="ASIO Compatible - ASIO is a registered trademark of Steinberg Media Technologies GmbH" width="110" align="right">
 
-**Free and open-source DJ software** (GNU GPL 3.0) with two decks, mixer, effects, stem separation, drum machine, sampler, **video output** for screens and projectors (with transitions, visualizers and MP4 set recording), master recording, **skins** and custom colours, and support for any MIDI controller. For Windows and macOS.
+**Free and open-source DJ software** (GNU GPL 3.0) with two or four decks, mixer, effects, stem separation, drum machine, step sequencer, sampler, **video output** for screens and projectors (with transitions, visualizers and MP4 set recording), master recording, **skins** and custom colours, and support for any MIDI controller. For Windows and macOS.
 
 **Current version: 0.2.0** for Windows and macOS (Apple Silicon) — download it from the [Releases](https://github.com/muttleysat/SpinLab/releases); what's new is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -36,13 +36,15 @@ SpinLab is free. If you find it useful you can make a **donation of any amount**
 ## Features
 
 ### Decks
-- Two decks with scrolling colour waveform and an overview of the whole track; scrub with the mouse on the waveform or on the platter (scratch).
+- **Two or four decks** (selector at the top: with four, each side has two stacked decks and a single set of controls pointed at one of them, plus a 4-channel mixer) with scrolling colour waveform and an overview of the whole track; scrub with the mouse on the waveform or on the platter (scratch).
 - **PLAY**, **CUE** (hold to listen from the cue point), tempo and phase **SYNC** that stays on when you change track.
 - Pitch range **±4, 8, 16, 50, 100%**; **→0** brings the pitch back to zero gradually, without jumps.
 - **KEY LOCK** (key stays the same when the speed changes), key shift by semitones and by steps of the Camelot wheel.
 - **8 hot cues** per deck, **BEAT JUMP**, **LOOP ROLL**, **brake, spinback, reverse** and **SLIP**; **QUANTIZE** to the beat.
 - Loops with halve/double, IN and OUT.
 - Countdown that flashes red in the last 20 seconds of the track.
+- **DROP countdown**: «DROP IN n bars» on the waveform when the next section is 8 bars away or less (can be turned off).
+- **Harmonic suggestion**: when two tracks are close on the Camelot wheel, SpinLab suggests the semitone (up to ±2) that makes them compatible, with **− / +** buttons for manual semitone shifts.
 - Vertical waveforms between the faders, for scratching.
 
 ### Analysis and beatgrid
@@ -52,7 +54,8 @@ SpinLab is free. If you find it useful you can make a **donation of any amount**
 - Quick fixes: halve or double the BPM, **ANCHOR** to move the grid onto the beat under the playhead, reset.
 
 ### Mixer
-- Two channels with faders, **3-band EQ**, **filter** and LED meters; **crossfader**.
+- Two channels (four with four decks) with faders, **3-band EQ**, **filter** and LED meters; **crossfader**.
+- **Z-MIX**: the crossfader becomes a **stem transition** (drums, then vocals and melody, bass swap on the beat), in five styles, also with real-time stems.
 - **AUTO GAIN**: every loaded track gets the same loudness as the one playing.
 - **Headphones** with per-channel pre-listen (PFL), **CUE MIX** and dedicated volume; headphone output on another sound card or on channels 3-4 of the same one.
 
@@ -71,6 +74,7 @@ SpinLab is free. If you find it useful you can make a **donation of any amount**
 
 ### Drums and sampler
 - **DRUMS**: 16 sample pads, from the keyboard, the mouse or MIDI pads; **ADSR** envelope, **reverse**, gate, aftertouch, tuning, choke groups; a whole kit loads in one drag.
+- **Step sequencer (SEQ)** for the drums: up to 64 steps, a division from 1/4 to 1/32 **and a length for every row**, per-step reverse, volume per row, FX send, start/stop also from the top bar; the samples are remembered at restart.
 - **SAMPLER**: a bank of 8 pads for each deck, for long sounds and loops; with **SYNC** each bank follows its deck's tempo and bar, even with two tracks at different BPM.
 
 ### Video

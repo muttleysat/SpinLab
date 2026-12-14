@@ -13,6 +13,17 @@
 - I colori Camelot e la barra di analisi non cambiano più con la palette.
 - Analisi più veloce: più brani in parallelo e più thread per la rete dei battiti.
 
+### Quattro deck
+- Selettore **DECK 2 | 4** in alto. Con quattro deck ogni lato ha due deck impilati (1 e 3 a sinistra, 2 e 4 a destra), ognuno con testata, forma d'onda con scrub e blocco CUE/PLAY/ancora/GRID/cuffie, e **un solo set di comandi** per lato puntato su uno dei due deck.
+- **Mixer a 4 canali** con assegnazione **A / B / T** al crossfader, un colore diverso per ogni deck, stem nel pannello STEMS e FX nella scheda FX. Con due deck tutto resta come prima.
+
+### Sequencer, Z-Mix e DROP
+- **Step sequencer SEQ** per la batteria: fino a 64 step, suddivisione fino a 1/32 e lunghezza per ogni riga, reverse per step, volume per riga, mandata FX, indicatore start/stop in alto; i campioni dei pad e del sequencer si ricordano al riavvio.
+- **Z-MIX**: il crossfader fa una transizione con gli stem, in cinque stili (Classica, Bass swap, Batteria prima, Voce libera, Taglio sulla frase), anche con gli stem in tempo reale.
+- **Conto alla rovescia DROP** sulla forma d'onda a 8 battute dalla prossima sezione, con pulsante per spegnerlo.
+- **Suggerimento armonico del semitono** (fino a ±2) e pulsanti **− / +** per il cambio manuale di semitono sul deck.
+- Sulla panoramica un clic va esattamente dove clicchi; **Alt + clic** salta all'inizio della sezione.
+
 ### Deck
 - **Gli hot cue ora si salvano per brano, con nome e colore** (tasto destro su un pad).
 - Striscia **PARALLEL** con le due forme d'onda, anche sui monitor ultrawide.

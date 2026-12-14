@@ -13,6 +13,17 @@
 - Camelot colours and the analysis bar no longer change with the palette.
 - Faster analysis: several tracks in parallel and more threads for the beat network.
 
+### Four decks
+- **DECK 2 | 4** selector at the top. With four decks each side has two stacked decks (1 and 3 on the left, 2 and 4 on the right), each with a header, a waveform with scrub and a CUE/PLAY/anchor/GRID/headphones block, and **a single set of controls** per side pointed at one of the two decks.
+- **4-channel mixer** with **A / B / T** crossfader assignment, a different colour for every deck, stems in the STEMS panel and FX in the FX tab. With two decks everything stays as before.
+
+### Sequencer, Z-Mix and DROP
+- **SEQ step sequencer** for the drums: up to 64 steps, a division down to 1/32 and a length for every row, per-step reverse, volume per row, FX send, start/stop indicator at the top; the pad and sequencer samples are remembered at restart.
+- **Z-MIX**: the crossfader performs a stem transition, in five styles (Classic, Bass swap, Drums first, Free vocals, Cut on the phrase), also with real-time stems.
+- **DROP countdown** on the waveform 8 bars before the next section, with a button to turn it off.
+- **Harmonic semitone suggestion** (up to ±2) and **− / +** buttons for manual semitone shifts on the deck.
+- On the overview a click goes exactly where you click; **Alt + click** jumps to the start of the section.
+
 ### Decks
 - **Hot cues are now saved per track, with name and colour** (right click on a pad).
 - **PARALLEL** strip with both waveforms, also on ultrawide monitors.

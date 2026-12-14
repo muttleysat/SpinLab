@@ -35,10 +35,11 @@
     <select id="vtrans" class="vsel" title="Transizione video: l'effetto con cui il crossfader passa da un video all'altro"></select>
     <button id="videoBtn" class="mbtn" title="VIDEO: la modalità si attiva da sola quando carichi un video su un deck. Clic = forza acceso / spento / automatica. Clic destro = scegli lo schermo (HDMI, DisplayPort, proiettore)"><span>VIDEO</span><small id="vqBadge" class="vq" title="Qualità attuale dell'uscita video (risoluzione e fotogrammi al secondo). Dettagli in Impostazioni → VIDEO"></small></button>
     <div class="clock" id="clock">--:--</div>
+    <div class="dsel" id="dsel" title="Numero di deck: 2 (come sempre) oppure 4. Con 4 deck ogni lato mostra anche la forma d'onda dell'altro deck e gli stem passano nel pannello STEMS"><span>DECK</span><button data-n="2" data-noi18n>2</button><button data-n="4" data-noi18n>4</button></div>
     <div class="hp" title="Cuffie: accendi il preascolto (PFL) dei canali e dosa fra un lato e l'altro con CUE MIX">
       <svg viewBox="0 0 24 24" width="18" height="18" class="hpic"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       <div class="hpb" id="hpBtns">
-        <button data-pfl="0">1</button><button data-pfl="1">2</button>
+        <button data-pfl="0">1</button><button data-pfl="1">2</button><button data-pfl="2">3</button><button data-pfl="3">4</button>
       </div>
       <div class="knobwrap sm"><div class="knob" id="cueMix" title="CUE MIX: da un lato all'altro (deck 1/3 &larr; &rarr; deck 2/4). Doppio clic per centrare"></div><span>CUE MIX</span></div>
       <div class="knobwrap sm"><div class="knob" id="hpVol" title="Volume cuffie"></div><span>PHONES</span></div>
@@ -123,7 +124,7 @@
 
   <aside id="rpanel">
     <nav class="ptabs">
-      <button data-pn="automix">AUTOMIX</button><button data-pn="sampler">SAMPLER</button><button data-pn="drums">DRUMS</button><button data-pn="stems" class="on">STEMS</button><button data-pn="history">STORICO</button>
+      <button data-pn="automix">AUTOMIX</button><button data-pn="sampler">SAMPLER</button><button data-pn="drums">DRUMS</button><button data-pn="stems" class="on">STEMS</button><button data-pn="fx" class="fx4tab">FX</button><button data-pn="history">STORICO</button>
     </nav>
     <div class="tgtrow"><span>DECK</span><div id="tgt"></div><span class="stm" id="stemStatus"></span></div>
 
@@ -168,6 +169,7 @@
       <div class="stemrow" id="stemCols"></div>
       <div class="presets"><button data-preset="acap">ACAPELLA</button><button data-preset="inst">INSTRUMENTAL</button><button data-preset="all">ALL</button></div>
     </div>
+    <div class="pn" id="pn-fx"></div>
     <div class="fxbox" id="fxbox">
       <div class="fxhead"><span>FX</span><select id="fxKind"><option value="echo">ECHO</option><option value="pingpong">PING-PONG</option><option value="reverb">REVERB</option><option value="flanger">FLANGER</option><option value="phaser">PHASER</option><option value="crush">BITCRUSH</option><option value="gater">GATER</option><option value="scatter">SCATTER</option><option value="noise">NOISE SWEEP</option><option value="bjump">BEAT JUMP</option><option value="brake">BRAKE</option><option value="spin">SPINBACK</option><option value="rev">REVERSE</option></select>
         <button id="fxOn" class="pwr" title="Accende l'effetto sul deck selezionato"><i></i></button></div>

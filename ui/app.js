@@ -266,6 +266,16 @@ function themeGet() {
   try { const k = localStorage.getItem("spinlab.theme"), v = localStorage.getItem("spinlab.theme.custom"); if (k === "custom" && /^#[0-9a-f]{6}$/i.test(v || "")) c = v.toLowerCase(); } catch (e) {}
   return { base: c };
 }
+/* con 4 deck ognuno ha un colore suo (deck 1 = colore del tema); con 2 deck tutto come prima */
+const PAL_ORIG = [PAL[2], PAL[3]];
+const DECK_COL4 = [{ c: "#ff8a2b", lo: "#ff3b1f", mid: "#ff8a2b", hi: "#ffe9d0" }, { c: "#35c8ff", lo: "#0a6bff", mid: "#35c8ff", hi: "#dcf6ff" }, { c: "#35e08a", lo: "#12a85a", mid: "#35e08a", hi: "#d6ffe9" }];
+function applyDeckColors() {
+  const four = document.body?.classList.contains("l4"), root = document.documentElement.style;
+  if (four) { PAL[1] = DECK_COL4[0]; PAL[2] = DECK_COL4[1]; PAL[3] = DECK_COL4[2]; }
+  else { PAL[1] = PAL[0]; PAL[2] = PAL_ORIG[0]; PAL[3] = PAL_ORIG[1]; }
+  ["--d2", "--d3", "--d4"].forEach((k, n) => root.setProperty(k, four ? DECK_COL4[n].c : n === 0 ? TH.bright : PAL_ORIG[n - 1].c));
+  try { decks.forEach((d) => { d.zt = null; d.over = null; d.tex = null; d.retro = null; }); if (DK[0]) { buildTargets(); setTarget(target); } } catch (e) {}
+}
 function applyTheme() {
   const t = themeTones(themeGet().base), root = document.documentElement.style;
   Object.assign(TH, t, { rgb: hexRgb(t.bright).join(","), rgbHi: hexRgb(t.hi).join(","), rgbPri: hexRgb(t.primary).join(",") });
@@ -273,6 +283,7 @@ function applyTheme() {
    ["--accent", t.bright], ["--d1", t.bright], ["--d2", t.bright]].forEach(([k, v]) => root.setProperty(k, v));
   PAL[0] = PAL[1] = SKIN.id === "retro" ? { c: t.bright, lo: "#8a8273", mid: "#d8d0bd", hi: "#ffffff" }
     : SKIN.id === "neon" ? { c: t.bright, lo: "#00e1ff", mid: t.bright, hi: "#ff6a00" } : { c: t.bright, lo: t.primary, mid: t.bright, hi: t.hi };
+  try { applyDeckColors(); } catch (e) {}
   [t.deep, mixHex(t.deep, t.primary, 0.33), mixHex(t.deep, t.primary, 0.66), t.primary, mixHex(t.primary, t.bright, 0.4), mixHex(t.primary, t.bright, 0.7), t.bright, mixHex(t.bright, t.hi, 0.5)].forEach((c, k) => (HC[k] = c));
   // al primo avvio deck e riferimenti non esistono ancora (sono dichiarati piu' sotto): si aggiornano solo ai cambi successivi
   try { decks.forEach((d) => { d.zt = null; d.over = null; }); if (DK[0]) { buildTargets(); setTarget(target); } } catch (e) {}
@@ -294,19 +305,20 @@ const camelotColor = (k) => { const n = parseInt(k, 10); return n ? `hsl(${((n -
 const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 
 /* =================================================================== DECKS */
-const decks = [0, 1].map(() => ({
+const decks = [0, 1, 2, 3].map(() => ({
   wave: null, beats: [], labels: [], downbeat: 0, dur: 0, snap: null, t: 0, over: null, zoom: 7, scrub: null, art: null, armT: 0, armR: 0.9,
   fx: { kind: "echo", on: false, wet: 0.5, param: 0.5, param2: 0.5, param3: 0.5, wfilt: 0.5, div: 3, feel: 0 }, hcPage: 0, pk: [0, 0], pkT: [0, 0], mode: "hc0", jumpSize: 4, rollBase: 0.125, brakeT: 1.5, meta: null, stTouch: 0, stGains: [1, 1, 1, 1], stMem: [1, 1, 1, 1], stText: "",
 }));
 let audioLatency = 0; // secondi di buffer del dispositivo: la grafica si ritarda di tanto per coincidere con il suono
 /* correzione manuale della latenza (ms), per i dispositivi dove quella stimata dal buffer e' troppo bassa (Android) */
 let visOffset = 0; try { visOffset = (+localStorage.getItem("spinlab.vis_offset_ms") || 0) / 1000; } catch (e) {}
-const activeDecks = 2;
+let activeDecks = 4;   // i deck utilizzabili adesso: 2, oppure 4 con il layout a 4 deck (vedi applyLayers)
 const DK = []; // riferimenti agli elementi di ogni deck e della sua striscia del mixer
 
 function deckHTML(i) {
   return `<div class="deck${i % 2 ? " rev" : ""}" data-i="${i}">
   <div class="dhead">
+    <div class="lay" data-side="${i % 2}" title="Livello: scegli quale deck mostrare in grande da questo lato. L'altro resta in funzione e compare nella striscia sotto">${[i % 2, i % 2 + 2].map((k) => `<button data-lay="${k}" data-noi18n>${k + 1}</button>`).join("")}</div>
     <div class="art" data-r="art">${i + 1}</div>
     <div class="meta"><div class="title" data-r="title">Trascina qui un brano o usa ${IC.note.replace(/width="22" height="22"/, 'width="13" height="13" style="display:inline;vertical-align:-2px"')}</div><div class="artist"><span data-r="artist" data-noi18n></span><span class="stm" data-r="stm"></span></div></div>
     <div class="dload"><button data-r="load" title="Carica sul deck il brano selezionato in libreria (senza selezione apre la scelta file)">LOAD</button><button data-r="eject" title="Svuota il deck">&#9167;</button></div>
@@ -314,6 +326,7 @@ function deckHTML(i) {
     <div class="kv key"><small>KEY</small><span class="kst"><button data-r="ksm" title="Abbassa la tonalità di un semitono (tasto destro: torna all'originale)">&minus;</button><b data-r="key">--</b><button data-r="ksp" title="Alza la tonalità di un semitono (tasto destro: torna all'originale)">+</button></span><button class="kfit" data-r="kfit" data-noi18n hidden></button></div>
     <div class="kv"><small>BPM</small><b data-r="bpm">--</b></div>
     <div class="clock2"><b data-r="remain">-00:00</b><span data-r="time">00:00 / 00:00</span></div>
+    <div class="mctl"><button data-r="msync" title="SYNC">SYNC</button></div>
   </div>
   <div class="wv"><canvas class="zoom"></canvas><div class="cdown" data-r="cdown" data-noi18n hidden></div><button class="cdbtn" data-r="cdbtn" title="Conto alla rovescia della prossima sezione (drop, chorus…) sulla forma d'onda: acceso o spento">DROP</button></div>
   <div class="wv"><canvas class="over"></canvas></div>
@@ -359,20 +372,86 @@ function stripHTML(i) {
   <div class="mcol">
     <div class="mmeters"><div class="fwrap"><div class="meter vert" data-r="meterL" title="Livello sinistro del canale (dopo il fader)"><u></u></div><div class="meter vert" data-r="meterR" title="Livello destro del canale (dopo il fader)"><u></u></div><div class="fader v noFill big" data-r="vol" title="Volume del canale: i meter dietro il cursore mostrano il livello"></div></div></div>
     <button class="hpbtn" data-r="pfl2" title="Preascolto in cuffia (PFL)">${IC.head}</button>
+    <button class="xfa" data-r="xfa" data-noi18n title="Assegnazione al crossfader: A (sinistra), B (destra) o THRU (sempre aperto). Clic per cambiare">A</button>
   </div>
 </div>`;
 }
 
+/* 2 o 4 DECK (selettore in alto). Con 2 deck tutto e' come sempre. Con 4 deck ogni lato (sinistra = deck 1/3, destra = deck 2/4) ha i due deck
+   impilati (testata con play / cue / sync / cuffie e forma d'onda con scrub) e sotto UN solo set di comandi (pad, loop, pitch...) che i pulsanti
+   1|3 e 2|4 puntano su uno dei due. Gli stem tornano nel pannello STEMS. Nei modi senza questa funzione (cockpit, telefono, forme d'onda
+   verticali o in parallelo, vista LIBRARY) restano i deck 1 e 2. */
+const layer = [0, 0];
+try { const q = JSON.parse(localStorage.getItem("spinlab.layer") || "[0,0]"); if (Array.isArray(q)) { layer[0] = q[0] ? 1 : 0; layer[1] = q[1] ? 1 : 0; } } catch (e) {}
+let four = false; try { four = localStorage.getItem("spinlab.ndecks") === "4"; } catch (e) {}
+const l4Mode = () => { const c = document.body.classList; return four && !(c.contains("cockpit") || c.contains("mob") || c.contains("vwave") || c.contains("ovw") || c.contains("view-lib")); };
+function applyLayers() {
+  if (!DK[3]) return;
+  const on = l4Mode(), was = document.body.classList.contains("l4");
+  activeDecks = on ? 4 : 2;
+  for (let i = 0; i < 4; i++) {
+    const act = on ? (i >> 1) === layer[i % 2] : i < 2, hid = !on && i >= 2, comp = on && !act;
+    decks[i].lhid = hid;
+    for (const el of [DK[i].el, DK[i].strip]) { el.classList.toggle("lhid", hid); el.classList.toggle("lcomp", comp); }
+    DK[i].el.classList.toggle("act", on && act);
+  }
+  document.body.classList.toggle("d4", four); document.body.classList.toggle("l4", on);
+  $$(".lay button").forEach((b) => b.classList.toggle("on", (+b.dataset.lay >> 1) === layer[+b.parentNode.dataset.side]));
+  $$("#dsel button").forEach((b) => b.classList.toggle("on", +b.dataset.n === (four ? 4 : 2)));
+  if (decks[target]?.lhid) setTarget(target % 2);
+  if (was !== on) applyDeckColors();
+  if (was !== on && window.nojogRefresh) window.nojogRefresh(); else if (on) placeDmain(); else homeDmain();
+  requestAnimationFrame(resizeCanvases);
+}
+/* con 4 deck il set di comandi (.dmain) del deck puntato esce dalla sua scheda e va nel riquadro comune sotto i due deck del lato */
+function homeDmain() {
+  for (let i = 0; i < 4; i++) {
+    const dm = DK[i]?.dmain, card = DK[i]?.el; if (!dm || !card) continue;
+    if (dm.parentNode !== card) card.insertBefore(dm, card.querySelector(":scope > .vslot"));
+    const tg = card.querySelector(":scope > .tgroup"); if (tg) dm.append(tg);
+  }
+}
+function placeDmain() {
+  if (!document.body.classList.contains("l4")) { homeDmain(); return; }
+  homeDmain();
+  [0, 1].forEach((side) => {
+    const i = side + 2 * layer[side], ctl = $(`.dctl[data-side="${side}"]`); if (!ctl) return;
+    ctl.dataset.i = i; ctl.classList.toggle("rev", i % 2 === 1); ctl.classList.toggle("sec-on", decks[i].mode === "sec"); ctl.append(DK[i].dmain);
+  });
+  // CUE / PLAY / ANCHOR / GRID / cuffia: il blocco vero (stessa grafica) sta sulla scheda di ogni deck
+  for (let i = 0; i < 4; i++) { const tg = DK[i].dmain.querySelector(":scope > .tgroup"); if (tg) DK[i].el.append(tg); }
+}
+window.homeDmain = homeDmain; window.placeDmain = placeDmain;
+function setLayer(side, l) {
+  layer[side] = l ? 1 : 0;
+  try { localStorage.setItem("spinlab.layer", JSON.stringify(layer)); } catch (e) {}
+  applyLayers();
+  setTarget(side + 2 * layer[side]);
+}
+function setFour(f) {
+  four = !!f;
+  try { localStorage.setItem("spinlab.ndecks", four ? "4" : "2"); } catch (e) {}
+  applyLayers();
+  if (four) setTarget(target % 2 + 2 * layer[target % 2]);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".lay button"); if (b) { setLayer(+b.parentNode.dataset.side, +b.dataset.lay >> 1); return; }
+  const n = e.target.closest?.("#dsel button"); if (n) { setFour(+n.dataset.n === 4); return; }
+  const a = e.target.closest?.(".deck:not(.dctl) .art"); if (a && document.body.classList.contains("l4")) { const i = +a.closest(".deck").dataset.i; setLayer(i % 2, i >> 1); }
+});
+new MutationObserver(() => applyLayers()).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
 function buildDecks() {
-  $("#sideL").innerHTML = deckHTML(0);
-  $("#sideR").innerHTML = deckHTML(1);
-  $("#strips").innerHTML = [0, 1].map(stripHTML).join("")
-    + `<div class="vwaves">${[0, 1].map((i) => `<div class="wv vwv" data-i="${i}"><canvas class="vzoom" data-i="${i}"></canvas></div>`).join("")}</div>`;
-  [0, 1].forEach((i) => bindDeck(i));
+  $("#sideL").innerHTML = deckHTML(0) + deckHTML(2) + `<div class="deck dctl" data-i="0" data-side="0"><div class="lay" data-side="0"><span data-noi18n>COMANDI DECK</span><button data-lay="0" data-noi18n>1</button><button data-lay="2" data-noi18n>3</button></div></div>`;
+  $("#sideR").innerHTML = deckHTML(1) + deckHTML(3) + `<div class="deck dctl rev" data-i="1" data-side="1"><div class="lay" data-side="1"><span data-noi18n>COMANDI DECK</span><button data-lay="1" data-noi18n>2</button><button data-lay="3" data-noi18n>4</button></div></div>`;
+  $("#strips").innerHTML = [0, 1, 2, 3].map(stripHTML).join("")
+    + `<div class="vwaves">${[0, 1, 2, 3].map((i) => `<div class="wv vwv" data-i="${i}"><canvas class="vzoom" data-i="${i}"></canvas></div>`).join("")}</div>`;
+  [0, 1, 2, 3].forEach((i) => bindDeck(i));
   // crossfader
   const xf = $("#crossfader");
   makeFader(xf, { value: 0.5, def: 0.5, onChange: (v) => inv("mixer_cmd", { cmd: "crossfader", a: v }) });
   initDecks();
+  applyLayers();
   vwReady = true; setVWave(document.body.classList.contains("vwave"));
 }
 
@@ -409,7 +488,7 @@ function closeRolls(i) { dc(i, "roll_off"); dc(i, "motion_off"); }
 
 function bindDeck(i) {
   const el = $(`.deck[data-i="${i}"]`), st = $(`.strip[data-i="${i}"]`), d = decks[i];
-  const r = (n) => $(`[data-r="${n}"]`, el), sr = (n) => $(`[data-r="${n}"]`, st);
+  const r = (n) => $(`[data-r="${n}"]`, el) || (DK[i]?.dmain && $(`[data-r="${n}"]`, DK[i].dmain)), sr = (n) => $(`[data-r="${n}"]`, st);
   DK[i] = {
     el, strip: st, r, sr,
     kfit: r("kfit"), ksm: r("ksm"), ksp: r("ksp"), art: r("art"), title: r("title"), artist: r("artist"), stm: r("stm"), key: r("key"), bpm: r("bpm"), remain: r("remain"), time: r("time"), beat: r("beat"),
@@ -417,7 +496,10 @@ function bindDeck(i) {
     lsz: r("lsz"), hot: $$("[data-hot]", el), modebtn: r("mode"), pval: r("pval"), pdn: r("pdn"), pup: r("pup"), qbtn: r("qbtn"), qpill: r("qpill"), slipbtn: r("slipbtn"), prow: $(".prow", el), grid: r("grid"), anchor: r("anchor"), tzero: r("tzero"), meterL: sr("meterL"), meterR: sr("meterR"), eject: r("eject"), vol: sr("vol"), fxkind: sr("fxkind"), fxon: sr("fxon"),
     knobs: $$("[data-k]", st), plat: $("canvas.plat", el), vpv: $(".vpv", el), zoomCv: $("canvas.zoom", el), over: $("canvas.over", el),
     vzoom: $(`canvas.vzoom[data-i="${i}"]`), vslot: $(".vslot", el), kcol: $(".kcol", st),
+    xfa: sr("xfa"), dmain: $(".dmain", el),
   };
+  { DK[i].msync = $('[data-r="msync"]', el); DK[i].msync.onclick = () => dc(i, decks[i].snap?.sync ? "sync_off" : "sync");
+    DK[i].xfa.onclick = () => dc(i, "xf_assign", ((decks[i].snap?.xf_assign ?? i % 2) + 1) % 3); }
   const D = DK[i];
   D.play.onclick = () => dc(i, "play");
   D.cue.addEventListener("pointerdown", () => { d.cueDown = true; dc(i, "cue_press"); });
@@ -1146,7 +1228,7 @@ const secTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padSt
 const secBank = (n) => String.fromCharCode(65 + n);
 function renderSecList(i) {
   const d = decks[i], D = DK[i], panel = D.r("secpanel"), on = d.mode === "sec";
-  D.el.classList.toggle("sec-on", on);
+  D.el.classList.toggle("sec-on", on); D.dmain.closest(".deck")?.classList.toggle("sec-on", on);
   panel.hidden = !on;
   if (!on) return;
   const n = (d.phrases || []).length, pages = Math.max(1, Math.ceil(n / 8));
@@ -1809,7 +1891,7 @@ async function poll() {
       stateOff = stateOff == null || off < stateOff ? off : stateOff + 0.02;
     }
     const tsnap = s.t_ms != null && stateOff != null ? s.t_ms + stateOff : now;
-    s.decks.slice(0, 2).forEach((ds, i) => { decks[i].snap = ds; decks[i].t = tsnap; updateDeckUI(i, ds); });
+    s.decks.slice(0, 4).forEach((ds, i) => { decks[i].snap = ds; decks[i].t = tsnap; updateDeckUI(i, ds); });
     setMeter($("#masterMeter"), s.master_level);
     $("#autoGain").classList.toggle("on", !!s.auto_gain);
     const cpu = Math.min(100, Math.round((s.cpu ?? 0) * 100));
@@ -1851,7 +1933,9 @@ function updateDeckUI(i, s) {
   D.tzero.classList.toggle("on", !!s.tempo_ramp);
   D.tzero.disabled = !s.tempo_ramp && Math.abs(s.tempo_pct) < 0.05;     // niente da riportare: il pitch e' gia' a 0
   D.pfl.classList.toggle("on", !!s.pfl); D.pfl2.classList.toggle("on", !!s.pfl);
-  $(`#hpBtns button[data-pfl="${i}"]`).classList.toggle("on", !!s.pfl);
+  $(`#hpBtns button[data-pfl="${i}"]`)?.classList.toggle("on", !!s.pfl);
+  { const xa = s.xf_assign ?? i % 2, tx = xa === 0 ? "A" : xa === 1 ? "B" : "T"; setText(D.xfa, tx); D.xfa.dataset.a = tx; }
+  D.msync.classList.toggle("on", !!s.sync);
   setText(D.range, "±" + Math.round(s.range_pct));
   setText(D.tempoval, (s.tempo_pct >= 0 ? "+" : "") + s.tempo_pct.toFixed(1) + "%");
   D.tempo._set(0.5 - (s.tempo_pct / s.range_pct) / 2);
@@ -1927,6 +2011,7 @@ function frame(t) {
   lastFrame = t;
   const t0 = performance.now();
   for (let i = 0; i < activeDecks; i++) {
+    if (decks[i].lhid) continue;
     const s = decks[i].snap;
     const pos = smoothPos(i) - (decks[i].scrub == null && s?.playing ? (audioLatency + visOffset) * (1 + s.tempo_pct / 100) : 0);
     const a = performance.now(); drawZoom(i, pos); drawVert(i, pos); const b = performance.now(); drawOver(i, pos); const c = performance.now(); drawPlatter(i, pos); const d = performance.now();
@@ -2086,7 +2171,7 @@ function updateRec(s) {
 /* ---- pannello destro: stem, sampler, FX del deck selezionato */
 let target = 0;
 function buildTargets() {
-  $("#tgt").innerHTML = [...Array(activeDecks).keys()].map((k) => `<button data-t="${k}" style="--c:${PAL[k].c}">${k + 1}</button>`).join("");
+  $("#tgt").innerHTML = [0, 1, 2, 3].map((k) => `<button data-t="${k}" style="--c:${PAL[k].c}">${k + 1}</button>`).join("");
   $$("#tgt button").forEach((b) => (b.onclick = () => setTarget(+b.dataset.t)));
   if (target >= activeDecks) target = 0;
   setTarget(target);
@@ -2288,7 +2373,7 @@ function renderRows() {
     <td class="${t.analyzed && !anaPct.has(t.path) ? "" : "na"}" title="${t.analyzed ? "Analizzato" : "Non ancora analizzato: viene analizzato quando lo metti in una playlist"}">${anaPct.has(t.path) ? anaPct.get(t.path) + "%" : t.bpm ? Math.round(t.bpm) : ""}</td>
     <td class="kc"${t.key ? ` style="color:${camelotColor(t.key)}"` : ""}>${esc(t.key)}</td><td>${esc(t.genre)}</td>
     <td>${fmt(t.duration)}</td>
-    <td class="ld">${[0, 1].map((d) => `<button data-d="${d}">${d + 1}</button>`).join("")}</td>
+    <td class="ld">${[0, 1, 2, 3].map((d) => `<button data-d="${d}">${d + 1}</button>`).join("")}</td>
     <td class="rt">${stars(t.rating)}</td></tr>`).join("");
   markPreview();
   $$(".cover[data-art]", tb).forEach((el) => coverObs.observe(el));
