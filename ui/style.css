@@ -2039,3 +2039,16 @@ body.view-seq #browser { display: none; }
 .kst button:hover:not(:disabled) { opacity: 1; }
 .kst button.on { opacity: 1; background: var(--accent); border-color: var(--accent); color: #fff; }
 
+
+/* etichette delle cuffie su una riga: CUE MIX non va a capo e i knob restano allineati */
+.hp .knobwrap span { white-space: nowrap; }
+/* finestra stretta: la barra in alto si compatta (solo icone sui pulsanti VERT / PARALLEL / LINK) cosi' l'ingranaggio non viene tagliato */
+@media (max-width: 1640px) {
+  body:not(.cockpit):not(.mob) #top { gap: 10px; padding: 0 10px; }
+  body:not(.cockpit):not(.mob) #top :is(.vwbtn, .lnkbtn) b { display: none; }
+}
+/* knob in alto un po' piu' piccoli (cuffie e master) per non toccare il bordo della finestra */
+body:not(.cockpit):not(.mob) #top .knobwrap.sm { gap: 1px; font-size: 7px; letter-spacing: .6px; }
+body:not(.cockpit):not(.mob) #top .knobwrap.sm .knob { width: 25px; height: 25px; }
+body:not(.cockpit):not(.mob) #top .knobwrap.sm .knob::before { inset: 3px; }
+body:not(.cockpit):not(.mob) #top .knobwrap.sm .knob::after { top: 4px; height: 5px; transform-origin: 50% 8.5px; }
