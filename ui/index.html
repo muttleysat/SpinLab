@@ -24,7 +24,7 @@
 <header id="top">
   <div class="brand"><img src="assets/spinlab-mark.svg" width="24" height="24" alt=""><span>SpinLab</span></div>
   <nav id="nav">
-    <button data-nav="lib">LIBRARY</button><button data-nav="mixer" class="on">MIXER</button><button data-nav="seq" title="SEQUENCER: griglia a step per la batteria, a tempo con i brani che suonano">SEQ</button><button data-nav="rec" title="Finestra della registrazione: formato, qualità del video, cartella e avvio">RECORD</button><button data-nav="settings">SETTINGS</button>
+    <button data-nav="lib">LIBRARY</button><button data-nav="mixer" class="on">MIXER</button><button data-nav="seq" title="SEQUENCER: griglia a step per la batteria, a tempo con i brani che suonano">SEQ</button><button data-nav="synth" title="SYNTH: strumenti VST3 (synth, sampler, drum machine) da suonare sopra i brani">SYNTH</button><button data-nav="rec" title="Finestra della registrazione: formato, qualità del video, cartella e avvio">RECORD</button><button data-nav="settings">SETTINGS</button>
   </nav>
   <div class="topr">
     <div id="seqInd" class="idle" title="Sequencer: clic per avviarlo o fermarlo"><i></i><b>SEQ</b></div>
@@ -84,6 +84,33 @@
   </aside>
 
   <section id="seqv"></section>
+  <section id="synthv">
+    <div class="sy-bar">
+      <select id="instSel" title="Strumenti VST3 trovati"></select>
+      <button id="instLoad" class="primary" title="Carica lo strumento scelto nel mixer">Carica</button>
+      <button id="instOff" title="Toglie lo strumento dal mixer">Togli</button>
+      <button id="instEd" title="Apre l'interfaccia del plugin in una finestra a parte">Finestra</button>
+      <button id="instScan" title="Rilegge le cartelle dei plugin. L'elenco resta salvato: serve solo quando installi un nuovo plugin">Aggiorna elenco</button>
+      <span class="sy-now"><span id="instName" data-noi18n>Nessuno strumento</span><i id="instVu"><b></b></i></span>
+      <label class="sy-vol">VOL <input type="range" id="instVol" min="0" max="1.5" step="0.01" value="0.8"></label>
+      <button id="instPanic" title="Spegne tutte le note">PANICO</button>
+    </div>
+    <div class="sy-bar">
+      <label class="sy-vol">MIDI <select id="instPort" title="Da quale tastiera MIDI arrivano le note per lo strumento. Con una tastiera scelta qui le sue note non suonano i pad della batteria"></select></label>
+      <label class="sy-vol">Canale <select id="instCh" title="Canale MIDI: «Tutti» oppure uno solo"></select></label>
+      <label class="sy-vol" title="Passa al plugin il tempo e la posizione del brano che suona: arpeggiatori, LFO e delay a tempo restano in sincrono. Nel plugin va attivata la sincronia con l'host (spesso «Sync» o «Host»)."><input type="checkbox" id="instSync" checked> SYNC al brano</label>
+      <i id="instMidiLed" class="sy-led" title="Si accende quando arriva una nota dalla tastiera scelta"></i>
+    </div>
+    <div id="instMsg" class="sy-msg"></div>
+    <div class="sy-keys">
+      <button id="instOctDn">Ottava −</button><span id="instOct" class="instoct" data-noi18n>C3</span><button id="instOctUp">Ottava +</button>
+      <div id="instKeys" class="instkeys" title="Clic: suona la nota · si può tenere premuto e scorrere"></div>
+    </div>
+    <details class="instdirs"><summary>Cartelle dei plugin</summary>
+      <div id="instDirs"></div>
+      <div class="sy-dirs"><button id="instAddDir" title="Aggiunge una cartella dove cercare i plugin VST3">Aggiungi cartella…</button><span class="hint">Si cercano sempre le cartelle standard (Windows: C:\Program Files\Common Files\VST3; Mac: /Library/Audio/Plug-Ins/VST3 e ~/Library/Audio/Plug-Ins/VST3). Poi premi «Aggiorna elenco».</span></div>
+    </details>
+  </section>
 
   <div id="browser">
     <div class="searchbar">
@@ -399,6 +426,7 @@ SOFTWARE.</pre></details>
 <script src="nojog.js"></script>
 <script src="overlap.js"></script>
 <script src="history.js"></script>
+<script src="instruments.js"></script>
 <script src="harmonic.js"></script>
 <script src="link.js"></script>
 <script src="seq.js"></script>

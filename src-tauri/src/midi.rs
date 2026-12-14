@@ -25,6 +25,10 @@ fn handle(m: &Arc<Mutex<Mixer>>, tx: &mpsc::Sender<Ev>, port: &Arc<str>, msg: &[
     }
     let (status, d1, d2) = (msg[0], msg[1], msg.get(2).copied().unwrap_or(0));
     let _ = tx.send((port.clone(), status, d1, d2));
+    // una tastiera scelta per lo strumento VST3 suona lo strumento (e non i pad della batteria)
+    if crate::vsthost::route_midi(m, port, msg) {
+        return;
+    }
     match status & 0xF0 {
         0x90 if d2 > 0 => m.lock().midi_note_on(d1, d2),
         0x80 | 0x90 => m.lock().midi_note_off(d1),

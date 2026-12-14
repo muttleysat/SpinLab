@@ -198,7 +198,7 @@ impl Audio {
         {
             if want.eq_ignore_ascii_case("asio") {
                 let devices = asio_sys::Asio::new().driver_names();
-                let default_device = if active_here && !cur.device.is_empty() { cur.device.clone() } else { devices.first().cloned().unwrap_or_default() };
+                let default_device = if active_here && !cur.device.is_empty() { cur.device.clone() } else { asio_preferred(&devices).unwrap_or_default() };
                 let rates = if active_here { cur.rates.clone() } else { vec![] };
                 return AudioList { hosts, driver: "ASIO".into(), devices, default_device, rates, current: cur };
             }
@@ -244,6 +244,12 @@ pub fn chosen(device: Option<&str>) -> Option<&str> {
     } else {
         device
     }
+}
+
+/// Con ASIO e nessun dispositivo scelto il «predefinito» sarebbe il primo driver installato, che spesso e' di una scheda non collegata
+/// (Ableton Move, Focusrite...). Meglio il driver generico a bassa latenza, che funziona con qualsiasi uscita; altrimenti il primo.
+pub fn asio_preferred(names: &[String]) -> Option<String> {
+    names.iter().find(|n| n.to_lowercase().contains("generic low latency")).or_else(|| names.first()).cloned()
 }
 
 /// Nome breve di un driver: "WASAPI", "ASIO"...
@@ -317,7 +323,16 @@ fn open_cpal(
             .find(|d| d.name().ok().as_deref() == Some(n))
             // niente ripiego silenzioso: con ASIO il «predefinito» e' il primo driver installato e si finirebbe su una scheda diversa da quella scelta
             .ok_or_else(|| format!("dispositivo «{n}» non trovato o non utilizzabile (occupato da un altro programma?)"))?,
-        None => host.default_output_device().ok_or("nessun dispositivo audio di uscita")?,
+        None => {
+            #[cfg(windows)]
+            let pref = if host.id() == cpal::HostId::Asio { asio_preferred(&asio_sys::Asio::new().driver_names()) } else { None };
+            #[cfg(not(windows))]
+            let pref: Option<String> = None;
+            match pref {
+                Some(n) => host.output_devices().map_err(|e| e.to_string())?.find(|d| d.name().ok().as_deref() == Some(n.as_str())).ok_or_else(|| format!("driver ASIO «{n}» non utilizzabile"))?,
+                None => host.default_output_device().ok_or("nessun dispositivo audio di uscita")?,
+            }
+        }
     };
     let name = dev.name().unwrap_or_default();
     let dcfg = dev.default_output_config().map_err(|e| e.to_string())?;
@@ -540,6 +555,25 @@ mod tests {
     /// elenca i driver e i dispositivi; con SPIN_ASIO_OPEN=1 apre davvero il driver ASIO con un buffer piccolo
     #[test]
     #[ignore]
+    fn apri_asio_scelto() {
+        // `SPIN_ASIO_DEV="Nome del driver" SPIN_ASIO_BUF=128 cargo test --lib apri_asio_scelto -- --nocapture`: apre e chiude, senza suonare
+        let Ok(dev) = std::env::var("SPIN_ASIO_DEV") else { return };
+        let buf: u32 = std::env::var("SPIN_ASIO_BUF").ok().and_then(|b| b.parse().ok()).unwrap_or(128);
+        let host = pick_host(Some("asio"));
+        let st = Settings { driver: Some("asio".into()), device: Some(dev.clone()), sample_rate: None, buffer: Some(buf), preview_device: None };
+        let mut mixer = None;
+        let _ = &host;
+        match attempt(&st, &mut mixer, &Arc::new(AtomicU32::new(0)), &Arc::new(Counters::default())) {
+            Ok((s, info)) => {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                println!("APERTO {dev}: {} Hz, buffer {} ({:?}), canali {}", info.sample_rate, info.buffer, info.error, info.channels);
+                drop(s);
+            }
+            Err(e) => println!("ERRORE {dev}: {e}"),
+        }
+    }
+
+    #[test]
     fn list_hosts_and_try_asio() {
         println!("driver disponibili: {:?}", cpal::available_hosts().iter().map(|h| host_label(*h)).collect::<Vec<_>>());
         let host = pick_host(Some("asio"));

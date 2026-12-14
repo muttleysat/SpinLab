@@ -1898,7 +1898,7 @@ async function poll() {
     $("#cpuBar").style.setProperty("--v", cpu + "%");
     const cp = $("#cpuPct"); setText(cp, cpu + "%"); cp.className = cpu >= 90 ? "hot" : cpu >= 70 ? "warm" : "";
     updateStemsUI();
-    updatePads(s.pads, s.pad_sync); updateDrums(s); updateRec(s);
+    updatePads(s.pads, s.pad_sync); updateDrums(s); updateRec(s); window.updateInst?.(s);
   } catch (e) { /* motore non pronto */ }
   setTimeout(poll, 33);
 }

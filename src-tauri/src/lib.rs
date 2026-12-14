@@ -27,6 +27,7 @@ mod stems;
 mod stream;
 mod tempo;
 mod video;
+mod vsthost;
 
 use engine::{Mixer, Snapshot, Track, NUM_DECKS, NUM_DRUMS, NUM_PADS};
 use parking_lot::Mutex;
@@ -1031,6 +1032,152 @@ fn live_stop(app: State<'_, App>, live: State<'_, LiveState>) -> stream::StreamS
     let s = live.0.lock().take();
     app.mixer.lock().live = None; // il canale si chiude e FFmpeg riceve la fine
     s.map(|s| s.finish()).unwrap_or_default()
+}
+
+/// Cerca gli strumenti VST3 installati (cartelle standard + quelle aggiunte). Manda l'avanzamento con l'evento `inst-scan` ([fatti, totali, nome]).
+#[tauri::command]
+async fn inst_scan(app: tauri::AppHandle, st: State<'_, App>, extra: Vec<String>) -> Result<Vec<vsthost::InstInfo>, String> {
+    let cache = st.dir.join("vst_cache.json");
+    tauri::async_runtime::spawn_blocking(move || vsthost::scan(&extra, &cache, &|d, t, n| { let _ = app.emit("inst-scan", (d, t, n.to_string())); })).await.map_err(|e| e.to_string())
+}
+
+/// Gli strumenti caricati in questa sessione. Un plugin tolto dal mixer non si distrugge (alcuni vanno in crash nel distruttore: Serum 2,
+/// Massive X) e non se ne puo' avere una seconda copia viva (Elka-X non apre piu' la finestra): resta qui, fermo, e se lo ricarichi
+/// si riusa la stessa istanza. Si liberano tutti alla chiusura di SpinLab.
+#[derive(Default)]
+struct InstPool {
+    cur: Option<String>,
+    map: std::collections::HashMap<String, (String, vsthost::SharedPlugin, vsthost::InstHandle)>,
+}
+#[derive(Default)]
+struct EditorState(Mutex<InstPool>);
+
+/// Toglie lo strumento dal mixer (senza distruggerlo): chiude la finestra e spegne le note.
+fn park_instrument(app: &App, ed: &EditorState) {
+    let old = app.mixer.lock().inst.take();
+    if let Some(p) = old {
+        if let Ok(mut g) = p.lock() {
+            for n in 0..128u8 {
+                let _ = g.send_midi_note_off(n, vst3_host::midi::MidiChannel::Ch1);
+            }
+        }
+    }
+    let mut g = ed.0.lock();
+    if let Some(path) = g.cur.take() {
+        if let Some((_, _, h)) = g.map.get(&path) {
+            h.close_window();
+        }
+    }
+}
+
+/// Strumenti trovati nell'ultima ricerca (dalla memoria su disco, senza rifare la ricerca).
+#[tauri::command]
+fn inst_cached(st: State<'_, App>) -> Vec<vsthost::InstInfo> {
+    vsthost::cached(&st.dir.join("vst_cache.json"))
+}
+
+/// Carica uno strumento VST3 nel mixer al posto di quello che c'e'.
+#[tauri::command]
+async fn inst_load(app: State<'_, App>, ed: State<'_, EditorState>, path: String) -> Result<String, String> {
+    park_instrument(&app, &ed);
+    let sr = app.mixer.lock().sr as f64;
+    let have = ed.0.lock().map.get(&path).map(|(n, p, _)| (n.clone(), p.clone()));
+    let (name, p) = match have {
+        Some(x) => x,
+        None => {
+            let pc = path.clone();
+            let (name, p, h) = tauri::async_runtime::spawn_blocking(move || vsthost::InstHandle::spawn(pc, sr)).await.map_err(|e| e.to_string())??;
+            ed.0.lock().map.insert(path.clone(), (name.clone(), p.clone(), h));
+            (name, p)
+        }
+    };
+    app.mixer.lock().inst.set(name.clone(), p, sr);
+    ed.0.lock().cur = Some(path);
+    Ok(name)
+}
+
+/// Toglie lo strumento dal mixer.
+#[tauri::command]
+fn inst_unload(app: State<'_, App>, ed: State<'_, EditorState>) {
+    park_instrument(&app, &ed);
+}
+
+/// Nota MIDI per lo strumento (on = true: suona; false: rilascia). `vel` 0..127.
+#[tauri::command]
+fn inst_note(app: State<'_, App>, note: u8, vel: u8, on: bool) -> Result<(), String> {
+    use vst3_host::midi::MidiChannel;
+    let Some(p) = app.mixer.lock().inst.plugin.clone() else { return Ok(()) };
+    let mut g = p.lock().map_err(|e| e.to_string())?;
+    if on { g.send_midi_note(note, vel.max(1), MidiChannel::Ch1) } else { g.send_midi_note_off(note, MidiChannel::Ch1) }.map_err(|e| e.to_string())
+}
+
+/// Tutte le note spente (panico).
+#[tauri::command]
+fn inst_panic(app: State<'_, App>) -> Result<(), String> {
+    use vst3_host::midi::MidiChannel;
+    let Some(p) = app.mixer.lock().inst.plugin.clone() else { return Ok(()) };
+    let mut g = p.lock().map_err(|e| e.to_string())?;
+    for n in 0..128u8 {
+        let _ = g.send_midi_note_off(n, MidiChannel::Ch1);
+    }
+    Ok(())
+}
+
+/// Da quale porta MIDI e canale arrivano le note per lo strumento ("" nessuna, "*" tutte; canale 0 = tutti).
+#[tauri::command]
+fn inst_midi(port: String, channel: u8) {
+    *vsthost::ROUTE.lock() = vsthost::Route { port, channel: channel.min(16) };
+}
+
+#[tauri::command]
+fn inst_sync(app: State<'_, App>, on: bool) {
+    app.mixer.lock().inst.sync = on;
+}
+
+#[tauri::command]
+fn inst_vol(app: State<'_, App>, v: f32) {
+    app.mixer.lock().inst.vol = v.clamp(0.0, 1.5);
+}
+
+/// Apre la finestra dello strumento caricato (la sua interfaccia grafica).
+#[tauri::command]
+async fn inst_editor_open(app: State<'_, App>, ed: State<'_, EditorState>) -> Result<(), String> {
+    let h = {
+        let g = ed.0.lock();
+        let path = g.cur.clone().ok_or("nessuno strumento caricato")?;
+        g.map.get(&path).map(|(_, _, h)| h.clone_sender()).ok_or("nessuno strumento caricato")?
+    };
+    let dir = app.dir.clone();
+    if vsthost::bad_editors(&dir).contains(&h.path) {
+        return Err("la finestra di questo plugin ha gia' fatto cadere SpinLab e non si apre piu'. Lo strumento suona lo stesso con la tastiera sul video.".into());
+    }
+    vsthost::guard_start(&dir, &h.path);
+    let r = tauri::async_runtime::spawn_blocking(move || h.open_window()).await.map_err(|e| e.to_string())?;
+    vsthost::guard_ok(&dir);
+    r
+}
+
+/// Toglie il blocco a un plugin la cui finestra aveva fatto cadere SpinLab, per riprovare.
+#[tauri::command]
+fn inst_editor_allow(app: State<'_, App>, ed: State<'_, EditorState>) {
+    let path = { let g = ed.0.lock(); g.cur.clone() };
+    if let Some(p) = path {
+        vsthost::allow_editor(&app.dir, &p);
+    }
+}
+
+#[tauri::command]
+fn inst_editor_close(ed: State<'_, EditorState>) {
+    let g = ed.0.lock();
+    if let Some((_, _, h)) = g.cur.as_ref().and_then(|p| g.map.get(p)) {
+        h.close_window();
+    }
+}
+
+#[tauri::command]
+fn inst_editor_is_open(ed: State<'_, EditorState>) -> bool {
+    let g = ed.0.lock();
+    g.cur.as_ref().and_then(|p| g.map.get(p)).map_or(false, |(_, _, h)| h.is_open())
 }
 
 /// Annullo della pubblicazione su Mixcloud in corso.
@@ -2243,6 +2390,11 @@ async fn audio_set(app: State<'_, App>, pv: State<'_, Arc<Previewer>>, settings:
 // ---------------------------------------------------------------- registrazione (licenza)
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Se SpinLab e' stato lanciato come lettore di un plugin (`--vst-probe`), fa quel lavoro e dice che non serve aprire l'app.
+pub fn vst_probe_main() -> bool {
+    vsthost::probe_main()
+}
+
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init()).on_window_event(|window, event| {
         // chiudendo la finestra principale si chiude tutto: l'uscita video (una finestra a parte, magari a schermo intero su un altro
@@ -2264,6 +2416,10 @@ pub fn run() {
             app.manage(RecState::default());
             app.manage(LiveState::default());
             app.manage(McCancel::default());
+            app.manage(EditorState::default());
+            if let Some(bad) = app.path().app_data_dir().ok().and_then(|d| vsthost::guard_recover(&d)) {
+                eprintln!("[{:.0}] la finestra del plugin {} ha fatto cadere l'app: non si aprira' piu'", engine::now_ms(), bad);
+            }
             // separazione degli stem in tempo reale per i deck (il thread parte piu' sotto, a mixer pronto)
             let hub = stems::Hub::new();
             app.manage(hub.clone());
@@ -2338,7 +2494,7 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
-            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel,
+            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel, inst_editor_open, inst_editor_allow, inst_editor_close, inst_editor_is_open, inst_midi, inst_sync, inst_scan, inst_cached, inst_load, inst_unload, inst_note, inst_panic, inst_vol,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .run(tauri::generate_context!())

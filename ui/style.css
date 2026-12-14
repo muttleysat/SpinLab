@@ -2183,3 +2183,38 @@ body.ultrawide:not(.view-lib) #drumEdit .knob { width: 36px; height: 36px; }
 #mcDlg textarea { resize: vertical; font-family: inherit; }
 #mcDlg label.chk { display: flex; align-items: center; gap: 8px; }
 #mcDlg .bar { background: var(--line2); border-radius: 3px; overflow: hidden; margin: 8px 0; }
+
+/* strumenti VST3: vista SYNTH (al posto della libreria, come SEQ) */
+#synthv { display: none; grid-column: 2; min-width: 0; min-height: 0; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+body.view-synth #synthv { display: flex; }
+body.view-synth #browser, body.view-synth #seqv { display: none; }
+.sy-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sy-bar select { min-width: 220px; max-width: 360px; flex: 1 1 220px; }
+.sy-now { display: flex; align-items: center; gap: 8px; flex: 1 1 180px; min-width: 0; font-size: 13px; }
+.sy-now > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sy-vol { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .6px; color: var(--dim); }
+.sy-msg { min-height: 16px; font-size: 12px; color: var(--accent); }
+.sy-led { width: 10px; height: 10px; border-radius: 50%; background: var(--line2); flex: none; transition: background .08s; }
+.sy-led.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.sy-keys { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; min-height: 120px; }
+.sy-keys .instkeys { flex: 1; height: min(240px, 40vh); align-self: center; }
+.sy-keys button, .sy-keys .instoct { align-self: center; }
+#instVu { display: block; width: 90px; height: 6px; background: var(--line2); border-radius: 3px; overflow: hidden; flex: none; }
+#instVu b { display: block; height: 100%; width: 0; background: var(--accent); }
+.instoct { min-width: 38px; text-align: center; font-size: 12px; color: var(--dim); }
+.instkeys { position: relative; height: 96px; user-select: none; touch-action: none; }
+.instkeys .ik { position: absolute; top: 0; padding: 0; cursor: pointer; box-sizing: border-box; }
+.instkeys .wht { height: 100%; background: linear-gradient(#fafbfd, #dfe2e9); border: 1px solid #8a8f9c; border-top: 0; border-radius: 0 0 6px 6px; z-index: 1; }
+.instkeys .wht.dn { background: linear-gradient(var(--accent), #b9a6ff); }
+.instkeys .blk { height: 62%; z-index: 2; background: linear-gradient(#2a2d38, #0c0d12); border: 1px solid #000; border-top: 0; border-radius: 0 0 4px 4px; box-shadow: 0 3px 5px #0009; }
+.instkeys .blk.dn { background: linear-gradient(var(--accent), #6b4fd6); }
+.instdirs summary { cursor: pointer; font-size: 12px; color: var(--dim); }
+.instdir { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--dim); }
+.instdir span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.instdir i { cursor: pointer; font-style: normal; }
+.sy-dirs { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+
+/* ultrawide: SEQ e SYNTH occupano lo spazio della libreria (colonna 3), non la colonna stretta dei pannelli */
+body.ultrawide #synthv, body.ultrawide #seqv { grid-column: 1; grid-row: 2 / 4; margin: 6px; }
+body.ultrawide.view-synth #browser, body.ultrawide.view-seq #browser { display: grid; }
+body.ultrawide.view-synth #stage, body.ultrawide.view-synth #rpanel, body.ultrawide.view-seq #stage, body.ultrawide.view-seq #rpanel { display: none; }

@@ -1699,6 +1699,8 @@ pub struct Mixer {
     /// mandata effetti della batteria (pad e sequencer): bus separato, un effetto proprio e la quantita' inviata
     pub seq_fx: Fx,
     pub seq_send: f32,
+    /// strumento VST3 (vsthost.rs): suona in un bus a parte sommato al master
+    pub inst: crate::vsthost::InstSlot,
     drum_buf: Vec<f32>,
     send_buf: Vec<f32>,
     send_dry: Vec<f32>,
@@ -1744,6 +1746,7 @@ impl Mixer {
             seq_hits: Vec::new(),
             seq_fx: Fx::new(sr as f32),
             seq_send: 0.0,
+            inst: Default::default(),
             drum_buf: Vec::new(),
             send_buf: Vec::new(),
             send_dry: Vec::new(),
@@ -1833,6 +1836,8 @@ impl Mixer {
             self.send_dry = dry;
         }
         self.drum_buf = db;
+        let inst_ref = self.beat_reference();
+        self.inst.render(out, self.sr as f64, inst_ref);
         let (mut pl, mut pr) = (0f32, 0f32);
         for f in out.chunks_exact_mut(2) {
             for (c, v) in f.iter_mut().enumerate() {
@@ -2248,6 +2253,7 @@ impl Mixer {
             zmix: self.zmix,
             drums: self.drums.iter().enumerate().map(|(i, p)| DrumState { name: p.name.clone(), loaded: p.data.is_some(), playing: p.playing(), gain: p.gain, tune: p.tune, group: p.group, gate: p.gate, note: self.drum_notes[i], at_mode: p.at_mode, at: p.at, adsr: [p.attack, p.decay, p.sustain, p.release], reverse: p.reverse }).collect(),
             drum_vol: self.drum_vol,
+            inst_name: self.inst.name.clone(), inst_vol: self.inst.vol, inst_level: self.inst.level, inst_error: self.inst.error.clone(),
             seq: SeqState { running: self.seq.running, armed: self.seq.armed, step: self.seq.step_now, row_step: self.seq.row_step.to_vec(), bpm: self.seq.bpm_now, following: self.seq.following },
             rec_on: self.rec.is_some(),
             rec_secs: self.rec.as_ref().map_or(0.0, |r| r.frames.load(std::sync::atomic::Ordering::Relaxed) as f64 / self.sr.max(1) as f64),
@@ -2378,6 +2384,10 @@ pub struct Snapshot {
     pub zmix: bool,
     pub drums: Vec<DrumState>,
     pub drum_vol: f32,
+    pub inst_name: String,
+    pub inst_vol: f32,
+    pub inst_level: f32,
+    pub inst_error: String,
     pub seq: SeqState,
     pub rec_on: bool,
     pub rec_secs: f64,

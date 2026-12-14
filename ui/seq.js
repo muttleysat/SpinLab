@@ -17,11 +17,10 @@ SQ.pat = Array.from({ length: SQ_MAXROWS }, () => Array(SQ_STEPS).fill(0));
     const j = JSON.parse(localStorage.getItem("spinlab.seq") || "null");
     if (j) {
       for (const k of ["len", "div", "swing", "mode", "bpm", "rows", "slot", "mute", "solo", "vol"]) if (j[k] !== undefined) SQ[k] = j[k];
-      if (Array.isArray(j.pat) && j.pat.length === SQ_MAXROWS) SQ.pat = j.pat.map((r) => Array.from({ length: SQ_STEPS }, (_, k) => +r[k] || 0));
+      // il pattern e i pattern P1-P8 non si ripristinano: i campioni non restano caricati, si riparte da una sequenza vuota (le sequenze si salvano con SALVA)
       if (Array.isArray(j.rowvol)) SQ.rowvol = Array.from({ length: SQ_MAXROWS }, (_, k) => (typeof j.rowvol[k] === 'number' ? j.rowvol[k] : 1));
       for (const k of ["rowdiv", "rowlen"]) if (Array.isArray(j[k])) SQ[k] = Array.from({ length: SQ_MAXROWS }, (_, i) => +j[k][i] || 0);
       if (j.fx) Object.assign(SQ.fx, j.fx);
-      if (Array.isArray(j.bank)) SQ.bank = Array.from({ length: 8 }, (_, k) => j.bank[k] || null);
     }
   } catch (e) { /* si riparte da un pattern vuoto */ }
 })();
@@ -51,6 +50,9 @@ const sqLoad = (p) => {
   SQ.rowdiv = Array.from({ length: SQ_MAXROWS }, (_, r) => +p?.rowdiv?.[r] || 0); SQ.rowlen = Array.from({ length: SQ_MAXROWS }, (_, r) => +p?.rowlen?.[r] || 0);
   SQ.pat = Array.from({ length: SQ_MAXROWS }, (_, r) => Array.from({ length: SQ_STEPS }, (_, k) => +(p?.pat?.[r]?.[k]) || 0));
 };
+
+const sqLib = () => { try { const l = JSON.parse(localStorage.getItem("spinlab.seq_lib") || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+const sqLibSave = (l) => { try { localStorage.setItem("spinlab.seq_lib", JSON.stringify(l)); } catch (e) {} };
 
 const sqRD = (r) => SQ.rowdiv[r] || SQ.div;
 const sqRL = (r) => SQ.rowlen[r] || SQ.len;
@@ -87,6 +89,8 @@ function sqBuild() {
       <label title="Volume del sequencer (la batteria ha anche il suo, nella scheda DRUMS)">VOL<input id="sqVol" type="range" min="0" max="1" step="0.01"></label>
       <span class="sq-grow"></span>
       <div class="sq-slots" id="sqSlots" title="Pattern salvati. Clic: apre lo slot (il pattern attuale resta salvato nel suo). Tasto destro: copia qui il pattern attuale o svuota lo slot"></div>
+      <button id="sqSaveSeq" title="Salva la sequenza attuale con un nome">SAVE</button>
+      <button id="sqLoadSeq" title="Carica una sequenza salvata (o eliminala)">LOAD</button>
       <button id="sqClear" title="Svuota tutti gli step del pattern">CANCELLA</button>
       <button id="sqRowsDn" title="Una riga in meno">&minus; RIGA</button><button id="sqRowsUp" title="Una riga in piu' (fino a 16, una per pad della batteria)">+ RIGA</button>
     </div>
@@ -113,6 +117,20 @@ function sqBuild() {
   $("#sqPlay").onclick = () => { const on = !(SQ.st?.running); inv("seq_run", { on }).catch((er) => toast(String(er))); if (SQ.st) SQ.st.running = on; sqStatus(); };
   $("#sqClear").onclick = async () => {
     if (!SQ.pat.some((r) => r.some((v) => v)) || await askConfirm("Svuotare il pattern?", "Tutti gli step del pattern attuale vengono cancellati.", { ok: "Svuota" })) { SQ.pat.forEach((r) => r.fill(0)); sqCells(); sqPush(); }
+  };
+  $("#sqSaveSeq").onclick = async () => {
+    const n = (await askText("Salva la sequenza", "", { placeholder: "Nome della sequenza", ok: "Salva" }))?.trim(); if (!n) return;
+    const lib = sqLib(), i = lib.findIndex((x) => x.name === n);
+    if (i >= 0 && !(await askConfirm("Sostituire la sequenza?", `Esiste già «${n}»: viene sostituita.`, { ok: "Sostituisci" }))) return;
+    const e = { name: n, snap: sqSnap() }; if (i >= 0) lib[i] = e; else lib.push(e);
+    sqLibSave(lib); toast2(`Sequenza «${n}» salvata`);
+  };
+  $("#sqLoadSeq").onclick = (e) => {
+    const lib = sqLib(); if (!lib.length) { toast2("Nessuna sequenza salvata"); return; }
+    menu(e, [
+      ...lib.map((x) => [`Apri: ${x.name}`, () => { SQ.bank[SQ.slot] = null; sqLoad(x.snap); $("#sqLen").value = String(SQ.len); $("#sqDiv").value = String(SQ.div); $("#sqSwing").value = String(SQ.swing); sqSlots(); sqGrid(); sqPush(); }]),
+      ...lib.map((x) => [`Elimina: ${x.name}`, async () => { if (await askConfirm("Eliminare la sequenza?", `«${x.name}» viene cancellata dall'elenco.`, { ok: "Elimina", danger: true })) sqLibSave(sqLib().filter((y) => y.name !== x.name)); }]),
+    ]);
   };
   $("#sqRowsUp").onclick = () => { if (SQ.rows < SQ_MAXROWS) { SQ.rows++; sqGrid(); sqSave(); } };
   $("#sqRowsDn").onclick = () => { if (SQ.rows > 4) { SQ.rows--; sqGrid(); sqSave(); } };
