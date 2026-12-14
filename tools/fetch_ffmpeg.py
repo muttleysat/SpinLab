@@ -38,6 +38,12 @@ SRC_VERSION = "9.0.2"
 SRC_URL = f"https://ffmpeg.org/releases/ffmpeg-{SRC_VERSION}.tar.xz"
 SRC_SHA256 = "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e"  # calcolata al primo scarico da ffmpeg.org; ricontrollare con la firma .asc quando si cambia versione
 
+# OpenSSL (Apache-2.0), compilata dai sorgenti ufficiali e collegata dentro FFmpeg per rtmps:// e https:// su macOS: il TLS di sistema (SecureTransport)
+# si ferma nell'handshake con YouTube e Twitch. Versione di supporto a lungo termine; impronta ripresa dalla formula Homebrew (fonte indipendente).
+OSSL_VERSION = "3.5.10"
+OSSL_URL = f"https://github.com/openssl/openssl/releases/download/openssl-{OSSL_VERSION}/openssl-{OSSL_VERSION}.tar.gz"
+OSSL_SHA256 = "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+
 # build LGPL per Windows di BtbN (https://github.com/BtbN/FFmpeg-Builds): ramo di rilascio 9.0, eseguibile unico
 WIN_URL = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win64-lgpl-9.0.zip"
 WIN_SUMS = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
@@ -48,6 +54,7 @@ MAC_CONFIGURE = [
     "--disable-ffplay", "--disable-ffprobe", "--enable-static", "--disable-shared",
     "--enable-videotoolbox", "--enable-audiotoolbox", "--enable-zlib", "--enable-bzlib", "--enable-iconv",
     "--extra-libs=-liconv",   # su macOS la libreria di conversione dei caratteri va collegata a mano con --disable-autodetect
+    "--enable-openssl", "--enable-version3",   # TLS per rtmps:// e https:// (diretta su YouTube, Twitch, Facebook, Mixcloud); OpenSSL 3 e' Apache-2.0, quindi la build passa a LGPL 3
 ]
 
 
@@ -163,13 +170,33 @@ def macos(arch: str):
         with tarfile.open(tarball) as t:
             t.extractall(work)
         src = work / f"ffmpeg-{SRC_VERSION}"
-        flags = list(MAC_CONFIGURE) + [f"--arch={'arm64' if arch == 'arm64' else 'x86_64'}", "--extra-cflags=-mmacosx-version-min=11.0", "--extra-ldflags=-mmacosx-version-min=11.0"]
+        # OpenSSL statica, nella cartella di lavoro; il file dei certificati e' quello di sistema (/etc/ssl/cert.pem, presente su macOS)
+        otar = work / f"openssl-{OSSL_VERSION}.tar.gz"
+        download(OSSL_URL, otar)
+        ogot = sha256(otar)
+        if ogot != OSSL_SHA256:
+            sys.exit(f"impronta SHA-256 di OpenSSL diversa da quella attesa ({ogot}): file non attendibile")
+        with tarfile.open(otar) as t:
+            t.extractall(work)
+        osrc = work / f"openssl-{OSSL_VERSION}"
+        oprefix = work / "ossl"
+        target = "darwin64-arm64-cc" if arch == "arm64" else "darwin64-x86_64-cc"
+        subprocess.check_call(["./Configure", target, "no-shared", "no-tests", "no-docs", "no-apps", "no-legacy", "-mmacosx-version-min=11.0",
+                               f"--prefix={oprefix}", "--openssldir=/etc/ssl"], cwd=osrc)
+        subprocess.check_call(["make", f"-j{os.cpu_count() or 4}", "build_libs"], cwd=osrc)
+        subprocess.check_call(["make", "install_dev"], cwd=osrc)
+        lib = oprefix / "lib"
+        if not (lib / "libssl.a").exists():
+            lib = oprefix / "lib64"
+        shutil.copy2(osrc / "LICENSE.txt", LIC / "OPENSSL-LICENSE.txt")
+        flags = list(MAC_CONFIGURE) + [f"--arch={'arm64' if arch == 'arm64' else 'x86_64'}", f"--extra-cflags=-mmacosx-version-min=11.0 -I{oprefix}/include",
+                                       f"--extra-ldflags=-mmacosx-version-min=11.0 -L{lib}"]
         print("configure:", " ".join(flags))
         subprocess.check_call(["./configure"] + flags, cwd=src)
         subprocess.check_call(["make", f"-j{os.cpu_count() or 4}"], cwd=src)
         exe = src / "ffmpeg"
         conf = subprocess.run([str(exe), "-hide_banner", "-buildconf"], capture_output=True, text=True).stdout
-        if re.search(r"--enable-(gpl|nonfree|version3)|libx26[45]|fdk", conf):
+        if re.search(r"--enable-(gpl|nonfree)|libx26[45]|fdk", conf):
             sys.exit("la build contiene componenti GPL o non liberi: non e' distribuibile come LGPL")
         enc = subprocess.run([str(exe), "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
         for need in ("h264_videotoolbox", " aac ", "mjpeg"):
@@ -181,11 +208,12 @@ def macos(arch: str):
         (LIC / "ffmpeg").mkdir(parents=True, exist_ok=True)
         for n in ("COPYING.LGPLv2.1", "COPYING.LGPLv3", "COPYING.GPLv3"):
             shutil.copy2(src / n, LIC / "ffmpeg" / n)
-        shutil.copy2(src / "COPYING.LGPLv2.1", LIC / "FFMPEG-LICENSE.txt")      # senza --enable-version3 la build e' LGPL 2.1 o successiva
+        shutil.copy2(src / "COPYING.LGPLv3", LIC / "FFMPEG-LICENSE.txt")      # con --enable-version3 (per OpenSSL) la build e' LGPL 3 o successiva
         write_build_info("macos-" + arch, [
             f"FFmpeg incluso in SpinLab DJ (macOS {arch})",
             f"Versione: {SRC_VERSION}",
-            "Licenza: GNU LGPL 2.1 o successiva (build senza componenti GPL ne' non liberi)",
+            "Licenza: GNU LGPL 3 o successiva (build con --enable-version3, senza componenti GPL ne' non liberi)",
+            f"Include OpenSSL {OSSL_VERSION} (Apache-2.0), compilata dai sorgenti ufficiali: {OSSL_URL} (SHA-256 {ogot})",
             f"Sorgenti ufficiali: {SRC_URL}",
             f"SHA-256 dei sorgenti: {got}",
             f"SHA-256 di ffmpeg: {sha256(out)}",

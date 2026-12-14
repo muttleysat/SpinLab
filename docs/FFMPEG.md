@@ -7,7 +7,7 @@ Per chi sviluppa e per chi cura la parte legale. Riassume come FFmpeg è incluso
 ## In breve
 
 - FFmpeg è **incluso nell'installer** come programma separato (**sidecar** di Tauri): `ffmpeg.exe` su Windows, `ffmpeg` su macOS, accanto all'eseguibile di SpinLab.
-- Si distribuisce **solo una build LGPL**, cioè **senza** x264, x265, fdk-aac e altri componenti GPL o non liberi. Attenzione alla versione: la build **macOS** (compilata da noi) è **LGPL 2.1 o successiva**; la build **Windows** (BtbN) è compilata con `--enable-version3` ed è quindi **LGPL 3**.
+- Si distribuisce **solo una build LGPL**, cioè **senza** x264, x265, fdk-aac e altri componenti GPL o non liberi. Attenzione alla versione: entrambe le build sono **LGPL 3**: la **Windows** (BtbN) è compilata con `--enable-version3`, la **macOS** (compilata da noi) con `--enable-version3` perché include **OpenSSL 3** (Apache-2.0), che serve a `rtmps://` e `https://` per la diretta.
 - Non si chiede nessuna licenza a nessuno: la LGPL permette di includerlo, a condizioni che si rispettano (tabella sotto).
 - I **brevetti dei codec** (H.264, H.265, AAC) sono un tema diverso dalla licenza del software e restano da verificare con il parere legale (D-10).
 
@@ -36,7 +36,7 @@ Scelta della LGPL: obblighi leggeri (sotto) e nessun obbligo di pubblicare il co
 
 | Obbligo | Come lo soddisfiamo |
 |---------|---------------------|
-| Includere il testo della licenza | `licenses/FFMPEG-LICENSE.txt` (quella della build: LGPL 2.1 su macOS, LGPL 3 su Windows) e tutti i testi in `licenses/ffmpeg/`, copiati dai sorgenti ufficiali dallo script (non scritti a mano) |
+| Includere il testo della licenza | `licenses/FFMPEG-LICENSE.txt` (quella della build: LGPL 3 su macOS e su Windows) e `licenses/OPENSSL-LICENSE.txt` (macOS) e tutti i testi in `licenses/ffmpeg/`, copiati dai sorgenti ufficiali dallo script (non scritti a mano) |
 | Avviso che si usa FFmpeg | Scheda **Informazioni** del programma, `THIRD-PARTY-LICENSES.md`, condizioni d'uso §5 (`docs/legale/EULA.md`) |
 | Fornire i sorgenti della versione distribuita (o un'offerta scritta) | `licenses/FFMPEG-BUILD.txt` (versione, origine, impronte, configurazione); i sorgenti sono su ffmpeg.org/releases. **Indirizzo per richiedere i sorgenti su altro supporto: `[TO BE DEFINED]`** |
 | Permettere di sostituire la libreria | FFmpeg è un file separato accanto al programma: si può sostituire con una versione compatibile |

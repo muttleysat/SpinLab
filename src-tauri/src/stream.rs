@@ -63,7 +63,7 @@ pub fn build_args(cfg: &Config, sr: u32) -> Vec<String> {
     build_args_with(cfg, sr, "libopenh264")
 }
 
-/// Il primo encoder H.264 che il FFmpeg in uso sa fare (quello incluso ha libopenh264, uno di sistema di solito libx264).
+/// Il primo encoder H.264 che il FFmpeg in uso sa fare (quello di Windows ha libopenh264, quello per Mac h264_videotoolbox, uno di sistema di solito libx264).
 fn pick_video_encoder() -> &'static str {
     static ENC: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
     ENC.get_or_init(|| {
@@ -75,7 +75,7 @@ fn pick_video_encoder() -> &'static str {
             cmd.creation_flags(0x0800_0000);
         }
         let out = cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
-        for e in ["libopenh264", "libx264", "h264_mf", "h264_nvenc", "h264_qsv", "h264_amf"] {
+        for e in ["libopenh264", "libx264", "h264_videotoolbox", "h264_mf", "h264_nvenc", "h264_qsv", "h264_amf"] {
             if out.split_whitespace().any(|w| w == e) {
                 return e;
             }
@@ -91,9 +91,9 @@ pub fn build_args_with(cfg: &Config, sr: u32, venc: &str) -> Vec<String> {
     let video = cfg.video != "none";
     if video {
         if cfg.image.trim().is_empty() {
-            a.extend(["-f", "lavfi", "-i", "color=c=0x0b0910:s=1280x720:r=2"].map(String::from));
+            a.extend(["-re", "-f", "lavfi", "-i", "color=c=0x0b0910:s=1280x720:r=2"].map(String::from));   // -re: il video corre alla velocita' dell'audio, non piu' veloce
         } else {
-            a.extend(["-loop", "1", "-framerate", "2", "-i"].map(String::from));
+            a.extend(["-re", "-loop", "1", "-framerate", "2", "-i"].map(String::from));
             a.push(cfg.image.trim().to_string());
         }
         a.extend(["-map", "0:a", "-map", "1:v"].map(String::from));
@@ -111,6 +111,9 @@ pub fn build_args_with(cfg: &Config, sr: u32, venc: &str) -> Vec<String> {
     }
     a.extend(["-c:a", "aac", "-b:a"].map(String::from));
     a.push(format!("{}k", cfg.audio_kbps.clamp(64, 320)));
+    // il video (immagine o sfondo) non finisce mai: senza -shortest, alla fine della diretta FFmpeg continuerebbe a produrre fotogrammi a tutta velocita'
+    // (nel file di prova: 68 s di audio e 19 minuti di video). Cosi' l'uscita termina insieme all'audio.
+    a.push("-shortest".to_string());
     a.extend(["-f", "flv"].map(String::from));
     a.push(cfg.full_url());
     a

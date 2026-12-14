@@ -31,13 +31,18 @@ Il carattere dell'interfaccia e' Rajdhani, copyright (c) 2014 Indian Type Foundr
 come file separati (`assets/fonts/rajdhani-*.woff2`). La licenza SIL OFL 1.1 permette di usarlo, includerlo e ridistribuirlo; il testo
 e' in `licenses/OFL-Rajdhani.txt`.
 
-### FFmpeg (video e formati) - LGPL (2.1 o successiva; LGPL 3 per la build Windows)
+### FFmpeg (video e formati) - LGPL 3 o successiva
 SpinLab include FFmpeg (https://ffmpeg.org) come programma separato (`ffmpeg.exe` su Windows, `ffmpeg` su macOS), solo in una build LGPL
 senza componenti GPL ne' non liberi. Lo usa per le copie di lavoro dei video, le misure di prestazioni, la registrazione in MP4 e la
 decodifica dei formati rari. Potete sostituire il file con una versione compatibile. Il testo della licenza e' in
 `licenses/FFMPEG-LICENSE.txt` (quella della build; tutti i testi, compresa la GPL 3 richiamata dalla LGPL 3, sono in `licenses/ffmpeg/`); versione, origine, impronta e configurazione della build sono in `licenses/FFMPEG-BUILD.txt`.
 I sorgenti ufficiali sono su https://ffmpeg.org/releases/ (e https://git.ffmpeg.org/ffmpeg.git); per le build di Windows anche gli
 script pubblici di https://github.com/BtbN/FFmpeg-Builds. FFmpeg e' un marchio dei suoi autori; SpinLab non e' approvato dal progetto FFmpeg.
+
+### OpenSSL (connessione protetta della diretta, solo macOS) - Apache-2.0
+L'FFmpeg per macOS include OpenSSL 3.5 (https://www.openssl.org), compilata dai sorgenti ufficiali e collegata dentro il programma, per le
+connessioni `rtmps://` e `https://` della diretta (YouTube, Twitch, Facebook, Mixcloud). Per questo l'FFmpeg per macOS e' una build LGPL 3.
+Il testo della licenza Apache 2.0 e' in `licenses/OPENSSL-LICENSE.txt`; versione, origine e impronta dei sorgenti sono in `licenses/FFMPEG-BUILD.txt`.
 
 ### Modello di separazione degli stem - HT-Demucs
 Gli stem si separano con il modello HT-Demucs (Rouard, Massa, Defossez, "Hybrid Transformers for Music Source Separation", 2023),

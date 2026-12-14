@@ -1,7 +1,8 @@
 {
   "bundle": {
     "resources": {
-      "libs/libmp3lame.dylib": "libmp3lame.dylib"
+      "libs/libmp3lame.dylib": "libmp3lame.dylib",
+      "libs/OPENSSL-LICENSE.txt": "licenses/OPENSSL-LICENSE.txt"
     }
   }
 }
