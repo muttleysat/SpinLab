@@ -55,6 +55,8 @@ oboe = { version = "0.6", features = ["java-interface"] }
 # rilevatore neurale dei battiti (Beat This!, MIT) per la griglia, vedi neural.rs
 beat-this = { version = "1.1", default-features = false }
 midir = "0.10"
+# display dei jog del DDJ-FLX10 (interfaccia HID), vedi flxdisp.rs
+hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 
 # ASIO e DirectML esistono solo su Windows
 [target.'cfg(windows)'.dependencies]
@@ -85,3 +87,7 @@ codegen-units = 16
 
 [dev-dependencies]
 beat-this = { version = "1.1", default-features = false, features = ["decode"] }
+
+# cpal con l'uscita ASIO a 24 bit impacchettati (driver Pioneer DDJ-FLX10), vedi vendor/cpal/src/host/asio/stream.rs
+[patch.crates-io]
+cpal = { path = "vendor/cpal" }

@@ -8,6 +8,8 @@ mod camelot;
 mod decode;
 mod engine;
 mod fx;
+#[cfg(not(target_os = "android"))]
+mod flxdisp;
 mod gridfit;
 mod lame;
 mod library;
@@ -574,6 +576,9 @@ fn deck_cmd(app: State<'_, App>, deck: usize, cmd: String, a: f64, b: f64) {
         "key_reset" => d.key_shift = 0,
         "volume" => d.volume = a as f32,
         "filter" => d.filter = a.clamp(0.0, 1.0) as f32,
+        "trim" => d.trim = a.clamp(0.0, 1.0) as f32,
+        // Sound Color FX: 0 filtro, 1 space (riverbero), 2 dub echo, 3 crush, 4 pitch, 5 noise
+        "color_kind" => d.cfx_kind = match a as i64 { 1 => fx::FxKind::Reverb, 2 => fx::FxKind::Echo, 3 => fx::FxKind::Crush, 4 => fx::FxKind::Pitch, 5 => fx::FxKind::Noise, _ => fx::FxKind::Filter },
         "beatjump" => d.beatjump(a),
         "roll_on" => d.roll_on(a),
         "roll_off" => d.roll_off(),
@@ -582,6 +587,8 @@ fn deck_cmd(app: State<'_, App>, deck: usize, cmd: String, a: f64, b: f64) {
         "reverse_on" => d.reverse_on(),
         "motion_off" => d.motion_off(),
         "slip" => d.slip = a > 0.5,
+        // Beatgrid: pattern 0..7, altrimenti spento
+        "grid" => d.slicer = if a >= 0.0 && (a as usize) < engine::GRID_PATTERNS.len() { Some(a as usize) } else { None },
         "nudge" => d.nudge = a.clamp(-0.5, 0.5),
         "loop_toggle" => d.loop_toggle(),
         "loop_in" => d.loop_in_here(),
@@ -600,11 +607,12 @@ fn deck_cmd(app: State<'_, App>, deck: usize, cmd: String, a: f64, b: f64) {
 
 #[tauri::command]
 fn fx_set(app: State<'_, App>, deck: usize, kind: String, on: bool, wet: f32, param: f32, param2: Option<f32>, div: Option<u32>, feel: Option<u32>, param3: Option<f32>, wfilt: Option<f32>) {
-    if deck >= NUM_DECKS {
+    if deck > 2 * NUM_DECKS {
         return;
     }
     let mut m = app.mixer.lock();
-    let f = &mut m.decks[deck].fx;
+    // deck < NUM_DECKS: l'effetto del deck; NUM_DECKS: il master; oltre: l'effetto su una sola parte del deck (deck - NUM_DECKS - 1)
+    let f = if deck == NUM_DECKS { &mut m.master_fx } else if deck > NUM_DECKS { &mut m.decks[deck - NUM_DECKS - 1].part_fx } else { &mut m.decks[deck].fx };
     let new_kind = fx::FxKind::from_str(&kind);
     if new_kind != f.kind {
         f.reset_state();
@@ -641,11 +649,17 @@ fn mixer_cmd(app: State<'_, App>, cmd: String, a: f64) {
         "drum_vol" => m.drum_vol = a.clamp(0.0, 1.5) as f32,
         "hp_vol" => m.hp_vol = a.clamp(0.0, 1.0) as f32,
         "hp_mix" => m.hp_mix = a.clamp(0.0, 1.0) as f32,
+        "pad_pfl" => m.pad_pfl = a > 0.5,
         "cue_mix" => m.cue_mix = a.clamp(0.0, 1.0) as f32,
         "auto_gain" => {
             m.auto_gain = a > 0.5;
             if !m.auto_gain {
                 m.decks.iter_mut().for_each(|d| d.norm_db = 0.0);
+            } else {
+                // riacceso: i brani gia' caricati vengono normalizzati subito
+                for i in 0..m.decks.len() {
+                    if m.decks[i].track.is_some() { m.normalize_deck(i); }
+                }
             }
         }
         _ => {}
@@ -2000,6 +2014,44 @@ async fn deck_stems(app: State<'_, App>, hub: State<'_, Arc<stems::Hub>>, deck: 
     .map_err(|e| e.to_string())?
 }
 
+/// Effetto su una sola parte del brano: `mask` = stem scelti (bit 1 batteria, 2 basso, 4 altro, 8 voce); 0 = tutto il deck.
+/// Costruisce la vista dei soli stem scelti (ai loro volumi attuali); servono gli stem gia' preparati.
+#[tauri::command]
+async fn deck_part(app: State<'_, App>, hub: State<'_, Arc<stems::Hub>>, deck: usize, mask: u8) -> Result<(), String> {
+    if deck >= NUM_DECKS {
+        return Err("deck non valido".into());
+    }
+    let (path, sr, frames, gains) = {
+        let m = app.mixer.lock();
+        let Some(t) = m.decks[deck].track.clone() else { return Err("nessun brano".into()) };
+        (t.path.clone(), m.sr, t.frames(), m.decks[deck].stem_gains)
+    };
+    if mask == 0 {
+        app.mixer.lock().decks[deck].set_part(path, None, 0);
+        return Ok(());
+    }
+    let (mixer, hubc, dir) = (app.mixer.clone(), hub.inner().clone(), app.dir.clone());
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let cached = { let c = hubc.cached[deck].lock().clone(); match c { Some((p, st)) if p == path => Some(st), _ => None } };
+        let st = match cached {
+            Some(st) => st,
+            None => match stems::find_cached(&dir, &path) {
+                Some(file) => { let st = Arc::new(stems::load(&file)?); *hubc.cached[deck].lock() = Some((path.clone(), st.clone())); st }
+                None => return Err("Stem non preparati per questo brano: clic destro sul brano → Crea stem".into()),
+            },
+        };
+        let g = [0, 1, 2, 3].map(|s| if mask & (1 << s) != 0 { gains[s] } else { 0.0 });
+        let view = stems::mix(&st, g, sr, frames);
+        let mut m = mixer.lock();
+        if m.decks[deck].track.as_ref().map(|t| t.path.as_str()) == Some(path.as_str()) {
+            m.decks[deck].set_part(path, Some(Arc::new(view)), mask);
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // ---------------------------------------------------------------- analisi in background
 
 /// Coda di analisi: i brani messi in playlist vengono analizzati (bpm, chiave, beatgrid, forma d'onda) e salvati nel
@@ -2449,6 +2501,11 @@ pub fn run() {
             let lib = Library::open(&dir.join("library.db"))?;
             lib.prune_orphans();
             app.manage(Arc::new(lib));
+            #[cfg(not(target_os = "android"))]
+            {
+                let st = app.state::<App>();
+                flxdisp::start(st.mixer.clone(), app.state::<Arc<Library>>().inner().clone(), st.dir.clone());
+            }
             {
                 let mx = app.state::<App>().mixer.clone();
                 let (mx2, mx3, mx4, mx5, h) = (mx.clone(), mx.clone(), mx.clone(), mx.clone(), app.handle().clone());
@@ -2494,7 +2551,7 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
-            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel, inst_editor_open, inst_editor_allow, inst_editor_close, inst_editor_is_open, inst_midi, inst_sync, inst_scan, inst_cached, inst_load, inst_unload, inst_note, inst_panic, inst_vol,
+            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, deck_part, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel, inst_editor_open, inst_editor_allow, inst_editor_close, inst_editor_is_open, inst_midi, inst_sync, inst_scan, inst_cached, inst_load, inst_unload, inst_note, inst_panic, inst_vol,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .run(tauri::generate_context!())

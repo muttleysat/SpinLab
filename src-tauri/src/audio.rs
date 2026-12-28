@@ -603,6 +603,34 @@ mod tests {
         }
     }
 
+    /// carica un driver ASIO per nome direttamente con asio-sys e stampa l'errore vero (SPIN_ASIO_DEV)
+    #[test]
+    #[ignore]
+    fn carica_driver_asio_diretto() {
+        let Ok(n) = std::env::var("SPIN_ASIO_DEV") else { return };
+        let asio = asio_sys::Asio::new();
+        match asio.load_driver(&n) {
+            Ok(d) => println!("«{n}»: caricato, nome {:?}, uscita {:?}, canali {:?}, rate {:?}, buffer {:?}", d.name(), d.output_data_type(), d.channels().map(|c| (c.ins, c.outs)), d.sample_rate(), d.buffersize_range()),
+            Err(e) => println!("«{n}»: ERRORE {e:?}"),
+        }
+    }
+
+    /// configurazioni che cpal vede per un driver ASIO (SPIN_ASIO_DEV)
+    #[test]
+    #[ignore]
+    fn configurazioni_driver_asio() {
+        use cpal::traits::{DeviceTrait, HostTrait};
+        let Ok(n) = std::env::var("SPIN_ASIO_DEV") else { return };
+        let host = pick_host(Some("asio"));
+        let d = host.devices().unwrap().find(|d| d.name().ok().as_deref() == Some(n.as_str()));
+        let Some(d) = d else { println!("«{n}»: non caricabile"); return };
+        match d.supported_output_configs() {
+            Ok(c) => { let v: Vec<_> = c.collect(); println!("«{n}»: {} configurazioni", v.len()); for x in v.iter().take(8) { println!("   {:?}", x); } }
+            Err(e) => println!("«{n}»: ERRORE {e:?}"),
+        }
+        println!("default: {:?}", d.default_output_config());
+    }
+
     /// prova ad aprire ogni driver ASIO installato per nome (stampa l'errore vero di ciascuno)
     #[test]
     #[ignore]

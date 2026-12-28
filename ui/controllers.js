@@ -101,7 +101,15 @@ async function ctlApply(id, ask) {
     MM.profile = id; MM.learn = null; MM.pend = null; MM.bindings.forEach((b) => (b._led = undefined));
     saveMap(); renderMap();
     const p = ctlPortOf(e);
-    if (p && MM.out === undefined) refreshMidiPane();
+    if (p && MM.out === undefined) {
+      // l'uscita dei LED e' quella dello STESSO controller (con piu' dispositivi MIDI collegati la prima della lista puo' essere un'altra)
+      try {
+        const o = await inv("midi_out_info"), n = (s) => s.toLowerCase().replace(/midi(in|out)\d*\s*/g, "").replace(/[()]/g, "").trim();
+        const g = o.ports.find((x) => n(x) === n(p)) || o.ports.find((x) => ctlFind(x)?.id === e.id);
+        if (g) { MM.out = g; await inv("midi_out_select", { name: g }).catch(() => {}); saveMap(); }
+      } catch (err) { /* porte non leggibili */ }
+      refreshMidiPane();
+    }
     toast2(`Mappatura «${e.name}» applicata`);
     ctlList();
     return true;
@@ -134,6 +142,11 @@ function ctlList() {
 (async () => {
   try { CTL.index = await (await fetch("controllers/index.json")).json(); } catch (e) { return; }
   ctlList();
+  // profilo aggiornato dopo l'ultima volta che e' stato applicato: si ricarica da solo (l'uscita MIDI si riabbina al controller)
+  setTimeout(() => {
+    const e = CTL.index.find((x) => x.id === MM.profile);
+    if (e && (e.rev || 0) > (MM.rev || 0)) ctlApply(e.id, false);
+  }, 2500);
   $("#ctlApply")?.addEventListener("click", () => { const id = $("#ctlSel").value; if (id) ctlApply(id, true); });
   ctlPoll(); setInterval(ctlPoll, 2500);
 })();

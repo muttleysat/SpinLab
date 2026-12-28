@@ -59,6 +59,13 @@ const fmtc = (s) => { s = Math.max(0, s || 0); const c = Math.floor(s * 100); re
 const fmt = (s) => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const dc = (i, cmd, a = 0, b = 0) => inv("deck_cmd", { deck: i, cmd, a, b });
+// Sound Color FX: lo stesso effetto su tutti i deck (la manopola FILTER di ogni canale lo governa)
+window.setColorFx = (n) => {
+  n = +n || 0;
+  for (let i = 0; i < 4; i++) dc(i, "color_kind", n).catch(() => {});
+  const s = document.getElementById("colorFx"); if (s) s.value = String(n);
+};
+document.addEventListener("DOMContentLoaded", () => { const s = document.getElementById("colorFx"); if (s) s.onchange = () => window.setColorFx(s.value); });
 
 /* =================================================================== COMPONENTI */
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -256,7 +263,12 @@ function themeTones(b) {
   return { deep: mixHex(b, "#141821", 0.6), primary: mixHex(b, "#000000", 0.3), bright: b, hi: mixHex(b, "#ffffff", 0.72) };
 }
 const TH = { deep: "", primary: "", bright: "", hi: "", rgb: "", rgbHi: "", rgbPri: "" };
-const HC = Array(8).fill("#b780ff");          // toni degli 8 hot cue (dal profondo al chiaro)
+// colori predefiniti degli 8 hot cue: tutti diversi e ben accesi (rosso, arancio, giallo, verde, celeste, blu, viola, rosa); un colore scelto a mano ha la precedenza
+// loop roll: 8 pad, lunghezze crescenti (battiti = base x moltiplicatore; con base 1/8: 1/8, 1/4, 1/2, 1, 2, 4, 8, 16)
+// Beatgrid: i 5 pad del Pad FX dopo reverse usano questi pattern del motore (shuffle, stutter 1 battito, stutter 2 battiti, ping-pong, taglio)
+const GRID_PADS = [5, 1, 2, 3, 4];
+const ROLL_MUL = [1, 2, 4, 8, 16, 32, 64, 128];
+const HC = ["#ff3b30", "#ff9500", "#ffe000", "#2ee86a", "#19d3ff", "#3b6bff", "#b24dff", "#ff3dc8"];
 /* hot cue con nome e colore: d.cues = [{slot, t, name, color}] salvati per brano nella libreria; senza colore vale quello del tema */
 const cueRec = (d, k) => d.cues?.find((c) => c.slot === k);
 const cueCol = (d, k) => cueRec(d, k)?.color || HC[k % 8];
@@ -284,7 +296,6 @@ function applyTheme() {
   PAL[0] = PAL[1] = SKIN.id === "retro" ? { c: t.bright, lo: "#8a8273", mid: "#d8d0bd", hi: "#ffffff" }
     : SKIN.id === "neon" ? { c: t.bright, lo: "#00e1ff", mid: t.bright, hi: "#ff6a00" } : { c: t.bright, lo: t.primary, mid: t.bright, hi: t.hi };
   try { applyDeckColors(); } catch (e) {}
-  [t.deep, mixHex(t.deep, t.primary, 0.33), mixHex(t.deep, t.primary, 0.66), t.primary, mixHex(t.primary, t.bright, 0.4), mixHex(t.primary, t.bright, 0.7), t.bright, mixHex(t.bright, t.hi, 0.5)].forEach((c, k) => (HC[k] = c));
   // al primo avvio deck e riferimenti non esistono ancora (sono dichiarati piu' sotto): si aggiornano solo ai cambi successivi
   try { decks.forEach((d) => { d.zt = null; d.over = null; }); if (DK[0]) { buildTargets(); setTarget(target); } } catch (e) {}
 }
@@ -364,6 +375,7 @@ function stripHTML(i) {
   return `<div class="strip" data-i="${i}">
   <div class="kcol">
     <div class="fxsel"><select data-r="fxkind" title="Effetto del deck ${i + 1}"><option value="echo">ECHO</option><option value="pingpong">P-PONG</option><option value="reverb">REVERB</option><option value="flanger">FLANG</option><option value="phaser">PHASE</option><option value="crush">CRUSH</option><option value="gater">GATER</option><option value="scatter">SCATTER</option><option value="noise">NOISE</option><option value="bjump">B.JUMP</option><option value="brake">BRAKE</option><option value="spin">SPINBK</option><option value="rev">REVERSE</option></select><button class="pwr" data-r="fxon" title="Accende l'effetto"><i></i></button></div>
+    <div class="knobwrap"><div class="knob" data-k="trim" title="TRIM: guadagno del canale (da -12 a +12 dB) · doppio clic per azzerare"></div><span>TRIM</span></div>
     <div class="knobwrap"><div class="knob" data-k="filter" title="Filtro: a sinistra passa-basso, a destra passa-alto · doppio clic per azzerare"></div><span>FILTER</span></div>
     <div class="knobwrap"><div class="knob" data-k="2"></div><span>HI</span></div>
     <div class="knobwrap"><div class="knob" data-k="1"></div><span>MID</span></div>
@@ -463,20 +475,20 @@ function initDecks() {
 /* i 4 pad di ogni deck: etichette e parametro della modalita' scelta */
 function renderPads(i) {
   const d = decks[i], D = DK[i], f = d.frac || ((x) => String(x));
-  const names = { hc0: "HOT CUE 1–8", hc1: "HOT CUE 1–8", jump: "BEAT JUMP", roll: "LOOP ROLL", brake: "FRENO / REV", sec: "ZOLTHAR" };
+  const names = { hc0: "HOT CUE 1–8", hc1: "HOT CUE 1–8", jump: "BEAT JUMP", roll: "LOOP ROLL", brake: "PAD FX", sec: "ZOLTHAR" };
   const sec = d.mode === "sec", pages = Math.max(1, Math.ceil((d.phrases?.length || 0) / 8));
   if (sec) d.secPage = Math.min(Math.max(0, d.secPage || 0), pages - 1);
   const secs = [];
   D.r("secbar").hidden = true;
   D.modebtn.textContent = names[d.mode] + " ⌄";
   const hc = d.mode === "hc0" || d.mode === "hc1";
-  const labels = sec ? [] : d.mode === "jump" ? ["◀◀", "◀", "▶", "▶▶"].map((x, k) => x) : d.mode === "roll" ? [1, 2, 4, 8].map((m) => f(d.rollBase * m)) : d.mode === "brake" ? ["BRAKE", "SPIN", "REV", "SLIP"] : [1, 2, 3, 4, 5, 6, 7, 8].map(String);
+  const labels = sec ? [] : d.mode === "jump" ? ["◀◀", "◀", "▶", "▶▶"].map((x, k) => x) : d.mode === "roll" ? ROLL_MUL.map((m) => f(d.rollBase * m)) : d.mode === "brake" ? ["BRAKE", "SPIN", "REV", "SHUF", "STUT", "STUT 2", "PING", "GATE"] : [1, 2, 3, 4, 5, 6, 7, 8].map(String);
   D.hot[0].parentElement.hidden = sec;
   renderSecList(i);
   D.hot.forEach((b, k) => {
     if (sec) { b.hidden = true; return; }
     b.hidden = k >= labels.length; b.textContent = labels[k] ?? ""; b.classList.toggle("sm", !hc && d.mode !== "roll" && d.mode !== "jump" || d.mode === "brake");
-    b.title = d.mode === "jump" ? `Salta di ${[-2, -1, 1, 2][k] * d.jumpSize} battiti` : d.mode === "roll" ? `Loop roll di ${labels[k]} battito: tienilo premuto` : d.mode === "brake" ? ["Freno: tieni premuto, il disco si ferma", "Spinback: il disco gira all'indietro e il brano riparte", "Reverse: tieni premuto per andare al contrario", "SLIP acceso/spento"][k] : "Clic: imposta o salta al hot cue · Maiusc+clic o tasto destro: cancella";
+    b.title = d.mode === "jump" ? `Salta di ${[-2, -1, 1, 2][k] * d.jumpSize} battiti` : d.mode === "roll" ? `Loop roll di ${labels[k]} battito: avvia il loop, gli altri pad lo accorciano, ripremi questo per spegnerlo` : d.mode === "brake" ? ["Freno: tieni premuto, il disco si ferma", "Spinback: il disco gira all'indietro e il brano riparte", "Reverse: tieni premuto per andare al contrario", "Beatgrid · shuffle: rimescola le fette di mezza battuta (premi di nuovo per spegnere)", "Beatgrid · stutter: ripete mezza battuta per volta (premi di nuovo per spegnere)", "Beatgrid · stutter lungo: ripete due battiti per volta", "Beatgrid · ping-pong: alterna le fette di mezza battuta", "Beatgrid · taglio: toglie una fetta su due"][k] : "Clic: imposta o salta al hot cue · Maiusc+clic o tasto destro: cancella";
   });
   D.qbtn.textContent = hc ? "QUANT" : "Q";
   D.pdn.hidden = D.pup.hidden = hc || sec; D.pval.hidden = hc || sec; D.slipbtn.hidden = hc || d.mode === "jump" || sec;
@@ -484,7 +496,7 @@ function renderPads(i) {
   window.padTabsSync?.(i);
   D.pval.title = sec ? "Pagina delle sezioni (8 per pagina)" : d.mode === "jump" ? "Lunghezza del salto in battiti (i pad fanno ±1× e ±2×)" : d.mode === "roll" ? "Lunghezza del primo pad (gli altri sono 2×, 4×, 8×)" : "Durata di freno e spinback";
 }
-function closeRolls(i) { dc(i, "roll_off"); dc(i, "motion_off"); }
+function closeRolls(i) { decks[i].rollK = -1; dc(i, "roll_off"); dc(i, "motion_off"); }
 
 function bindDeck(i) {
   const el = $(`.deck[data-i="${i}"]`), st = $(`.strip[data-i="${i}"]`), d = decks[i];
@@ -522,7 +534,7 @@ function bindDeck(i) {
   makeFader(D.vol, { value: 0.85, def: 0.85, onChange: (v) => dc(i, "volume", v) });
   D.knobs.forEach((k) => {
     const id = k.dataset.k;
-    makeKnob(k, { value: 0.5, def: 0.5, onChange: (v) => (id === "filter" ? dc(i, "filter", v) : dc(i, "eq", +id, v)) });
+    makeKnob(k, { value: 0.5, def: 0.5, onChange: (v) => (id === "filter" ? dc(i, "filter", v) : id === "trim" ? dc(i, "trim", v) : dc(i, "eq", +id, v)) });
   });
   const sendFx = () => {
     const f = d.fx, mot = MOTFX.has(f.kind);
@@ -537,7 +549,16 @@ function bindDeck(i) {
       } else if (!f.on && d.fxMot) { dc(i, "motion_off"); d.fxMot = null; }
     }
     // gli effetti sul brano non passano dal motore FX: li si lascia spenti
-    inv("fx_set", { deck: i, kind: mot ? "echo" : f.kind, on: mot ? false : f.on, wet: f.wet, param: f.param, param2: f.param2, param3: f.param3, wfilt: f.wfilt, div: f.div, feel: f.feel });
+    const args = { kind: mot ? "echo" : f.kind, on: mot ? false : f.on, wet: f.wet, param: f.param, param2: f.param2, param3: f.param3, wfilt: f.wfilt, div: f.div, feel: f.feel };
+    if (d.fxPart && !mot) {
+      // effetto su una sola parte (voce / batteria / strumenti): il deck intero resta senza effetto, lo riceve la parte
+      inv("fx_set", { deck: i, ...args, on: false });
+      inv("fx_set", { deck: 5 + i, ...args });
+      d.fxPartOn = true;
+    } else {
+      inv("fx_set", { deck: i, ...args });
+      if (d.fxPartOn) { inv("fx_set", { deck: 5 + i, ...args, on: false }); d.fxPartOn = false; }
+    }
     syncFxUi(i);
     if (d.fxFlash && mot) setTimeout(() => { d.fxFlash = 0; syncFxUi(i); }, 400);
   };
@@ -549,9 +570,9 @@ function bindDeck(i) {
   D.modebtn.onclick = (e) => {
     e.stopPropagation();
     const set = (m) => () => D.setMode(m);
-    menu(e, [["Hot cue 1–8", set("hc0")], ["Zolthar", set("sec")], "-", ["Beat jump", set("jump")], ["Loop roll", set("roll")], ["Freno · spinback · reverse", set("brake")]]);
+    menu(e, [["Hot cue 1–8", set("hc0")], ["Zolthar", set("sec")], "-", ["Beat jump", set("jump")], ["Loop roll", set("roll")], ["Pad FX (freno, reverse, beatgrid)", set("brake")]]);
   };
-  const JUMPS = [0.25, 0.5, 1, 2, 4, 8, 16, 32], ROLLS = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1], BRAKES = [0.3, 0.5, 1, 1.5, 2, 3, 4];
+  const JUMPS = [0.25, 0.5, 1, 2, 4, 8, 16, 32], ROLLS = [1 / 16, 1 / 8, 1 / 4, 1 / 2], BRAKES = [0.3, 0.5, 1, 1.5, 2, 3, 4];
   const step = (arr, cur, dir) => arr[Math.min(arr.length - 1, Math.max(0, arr.findIndex((x) => Math.abs(x - cur) < 1e-9) + dir))];
   D.pdn.onclick = () => { if (d.mode === "sec") d.secPage = Math.max(0, (d.secPage || 0) - 1); else if (d.mode === "jump") d.jumpSize = step(JUMPS, d.jumpSize, -1); else if (d.mode === "roll") d.rollBase = step(ROLLS, d.rollBase, -1); else if (d.mode === "brake") d.brakeT = step(BRAKES, d.brakeT, -1); renderPads(i); };
   D.pup.onclick = () => { if (d.mode === "sec") d.secPage = (d.secPage || 0) + 1; else if (d.mode === "jump") d.jumpSize = step(JUMPS, d.jumpSize, 1); else if (d.mode === "roll") d.rollBase = step(ROLLS, d.rollBase, 1); else if (d.mode === "brake") d.brakeT = step(BRAKES, d.brakeT, 1); renderPads(i); };
@@ -572,13 +593,15 @@ function bindDeck(i) {
     } else if (m === "jump") {
       if (down) dc(i, "beatjump", [-2, -1, 1, 2][k] * d.jumpSize);
     } else if (m === "roll") {
-      const size = d.rollBase * [1, 2, 4, 8][k];
-      if (down) dc(i, "roll_on", size); else dc(i, "roll_off");
+      // il primo pad avvia il loop e lo tiene, gli altri lo accorciano o allungano, ripremere il pad attivo lo spegne
+      if (!down) return;
+      if (d.snap?.rolling && d.rollK === k) { d.rollK = -1; dc(i, "roll_off"); }
+      else { d.rollK = k; dc(i, "roll_on", d.rollBase * ROLL_MUL[k]); }
     } else if (m === "brake") {
       if (k === 0) { if (down) dc(i, "brake_on", d.brakeT); else dc(i, "motion_off"); }
       else if (k === 1) { if (down) dc(i, "spin_on", d.brakeT); }
       else if (k === 2) { if (down) dc(i, "reverse_on"); else dc(i, "motion_off"); }
-      else if (down) dc(i, "slip", d.snap?.slip ? 0 : 1);
+      else if (down) dc(i, "grid", d.snap?.grid === GRID_PADS[k - 3] ? -1 : GRID_PADS[k - 3]); // Beatgrid: stesso pad = spegne
     }
   };
   D.hot.forEach((b, k) => {
@@ -1894,6 +1917,7 @@ async function poll() {
     s.decks.slice(0, 4).forEach((ds, i) => { decks[i].snap = ds; decks[i].t = tsnap; updateDeckUI(i, ds); });
     setMeter($("#masterMeter"), s.master_level);
     $("#autoGain").classList.toggle("on", !!s.auto_gain);
+    window.__padPfl = !!s.pad_pfl; $("#padCue").classList.toggle("on", !!s.pad_pfl);
     const cpu = Math.min(100, Math.round((s.cpu ?? 0) * 100));
     $("#cpuBar").style.setProperty("--v", cpu + "%");
     const cp = $("#cpuPct"); setText(cp, cpu + "%"); cp.className = cpu >= 90 ? "hot" : cpu >= 70 ? "warm" : "";
@@ -1951,7 +1975,7 @@ function updateDeckUI(i, s) {
       if (rec?.color) { if (b.dataset.cc !== rec.color) { b.dataset.cc = rec.color; b.style.setProperty("--hc", rec.color); } } else if (b.dataset.cc) { delete b.dataset.cc; b.style.removeProperty("--hc"); }
       b.title = t != null ? `Hot cue ${slot + 1}${rec?.name ? " «" + rec.name + "»" : ""} a ${fmtc(t)} · tasto destro: nome, colore, cancella · Maiusc+clic: cancella` : "Clic: imposta qui un hot cue";
     }
-    else { b.classList.remove("set", "cn"); if (b.dataset.cc) { delete b.dataset.cc; b.style.removeProperty("--hc"); } b.classList.toggle("act", (d.mode === "roll" && s.rolling) || (d.mode === "brake" && ((k === 0 && s.motion === 1) || (k === 1 && s.motion === 2) || (k === 2 && s.motion === 3) || (k === 3 && s.slip)))); }
+    else { b.classList.remove("set", "cn"); if (b.dataset.cc) { delete b.dataset.cc; b.style.removeProperty("--hc"); } b.classList.toggle("act", (d.mode === "roll" && s.rolling && d.rollK === k) || (d.mode === "brake" && ((k === 0 && s.motion === 1) || (k === 1 && s.motion === 2) || (k === 2 && s.motion === 3) || (k >= 3 && s.grid === GRID_PADS[k - 3])))); }
   });
   // salvataggio dei hot cue nella libreria quando cambiano (anche da pad MIDI o da altri comandi)
   if (s.loaded && d.trackPath && d.trackPath === s.path) {
@@ -2998,6 +3022,7 @@ function buildPads() {
         ["BPM ÷2", () => inv("pad_cmd", { pad: g, cmd: "bpm_half", a: 0 })], ["BPM ×2", () => inv("pad_cmd", { pad: g, cmd: "bpm_double", a: 0 })]]);
     });
   });
+  $("#padCue").onclick = () => inv("mixer_cmd", { cmd: "pad_pfl", a: window.__padPfl ? 0 : 1 });
   $("#padSync").onclick = () => inv("mixer_cmd", { cmd: "pad_sync", a: $("#padSync").classList.contains("on") ? 0 : 1 });
 }
 /* ogni deck ha il suo banco di 8 pad (in sync segue il suo brano): la griglia mostra quello del deck selezionato nel pannello */

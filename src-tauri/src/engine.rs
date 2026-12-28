@@ -41,7 +41,7 @@ pub enum Motion {
     Resume,
 }
 /// loudness di riferimento (LUFS) quando nessun altro brano sta suonando
-pub const REFERENCE_LUFS: f64 = -14.0;
+pub const REFERENCE_LUFS: f64 = -9.0;
 /// pad del campionatore per ogni deck: ogni deck ha il suo banco, che in sync segue il suo brano
 pub const PADS_PER_DECK: usize = 8;
 pub const NUM_PADS: usize = PADS_PER_DECK * NUM_DECKS;
@@ -116,6 +116,19 @@ impl Track {
         Some(if t - a < b - t { a } else { b })
     }
 }
+
+/// Beatgrid: una battuta (4 battiti) divisa in 8 fette da mezzo battito; ogni pattern dice quale fetta della stessa battuta suona
+/// al posto di ciascuna (255 = silenzio)
+pub const GRID_PATTERNS: [[u8; 8]; 8] = [
+    [7, 6, 5, 4, 3, 2, 1, 0], // battuta al contrario
+    [0, 0, 2, 2, 4, 4, 6, 6], // stutter a un battito
+    [0, 0, 0, 0, 4, 4, 4, 4], // stutter a due battiti
+    [0, 1, 0, 1, 4, 5, 4, 5], // ping-pong
+    [0, 255, 2, 255, 4, 255, 6, 255], // taglio (gate)
+    [0, 2, 1, 3, 4, 6, 5, 7], // shuffle
+    [0, 1, 2, 3, 3, 2, 1, 0], // specchio
+    [4, 5, 6, 7, 0, 1, 2, 3], // scambio delle due meta'
+];
 
 #[inline]
 pub fn cubic(p: &[f32], i: isize, t: f32, c: usize, frames: usize) -> f32 {
@@ -324,6 +337,16 @@ pub struct Deck {
     need_preroll: bool,
     last_transpose: f32,
     in_buf: Vec<f32>,
+    /// effetto su una sola parte (voce / batteria / strumenti): la parte letta a parte, con un suo stretcher
+    pub part_fx: Fx,
+    pub part_mask: u8,
+    part_view: Option<(String, Arc<Vec<f32>>)>,
+    stretch_p: Stretch,
+    p_ready: bool,
+    last_transpose_p: f32,
+    in_buf_p: Vec<f32>,
+    part_out: Vec<f32>,
+    part_dry: Vec<f32>,
     /// anticipo (in frame) con cui leggiamo l'input dello stretcher per compensarne la latenza:
     /// `pos` e' il puntatore di lettura, la posizione ascoltata e' `pos - lead`
     lead: f64,
@@ -343,9 +366,16 @@ pub struct Deck {
     slip_sec: Option<f64>,
     pub rolling: bool,
     roll_prev: (bool, f64, f64),
+    /// Beatgrid (slicer): numero del pattern attivo (indice in GRID_PATTERNS), None = spento
+    pub slicer: Option<usize>,
     /// filtro del canale (0 = passa-basso al massimo, 0,5 = neutro, 1 = passa-alto al massimo)
     pub filter: f32,
+    /// TRIM (guadagno di canale): manopola 0..1, centro = 0 dB, da -12 a +12 dB
+    pub trim: f32,
     cfilt: crate::fx::ColorFilter,
+    /// Sound Color FX: effetto scelto (Filter = il filtro normale) e sua istanza, comandati dalla manopola del filtro
+    cfx: Fx,
+    pub cfx_kind: crate::fx::FxKind,
     /// loop: estremi in frame del brano, attivo, e lunghezza scelta in battiti
     pub loop_in: f64,
     pub loop_out: f64,
@@ -385,7 +415,8 @@ impl Deck {
             grid_src: GridSource::default(), grid: Default::default(), grid_mode: 0, grid_edited: false, grid_labels: vec![],
             volume: 0.85, xf_assign, eq: Eq3::new(sr as f32), eq_knobs: [0.5; 3], fx: Fx::new(sr as f32),
             stretch: Stretch::preset_default(2, sr), stretch_mode: false, need_preroll: true,
-            last_transpose: 1e9, in_buf: Vec::new(), lead: 0.0, held: false, pfl: false, pfl_buf: Vec::new(), mod_rate: 1.0, nudge: 0.0, motion: Motion::None, brake_dur: 1.5, slip: true, slip_sec: None, rolling: false, roll_prev: (false, 0.0, 0.0), filter: 0.5, cfilt: crate::fx::ColorFilter::new(), loop_in: 0.0, loop_out: 0.0, loop_on: false, loop_beats: 4.0, view: None, stem_mask: 15, stem_gains: [1.0; 4], z: None, z_on: false, z_gain: [1.0; 4], prev_view: None, xf: 0.0, loudness: 0.0, peak: 1.0, norm_db: 0.0, scrub_target: None, scrub_v: 0.0, level: 0.0, gain_prev: 0.0, lvl: [0.0; 2],
+            part_fx: Fx::new(sr as f32), part_mask: 0, part_view: None, stretch_p: Stretch::preset_default(2, sr), p_ready: false, last_transpose_p: 1e9, in_buf_p: Vec::new(), part_out: Vec::new(), part_dry: Vec::new(),
+            last_transpose: 1e9, in_buf: Vec::new(), lead: 0.0, held: false, pfl: false, pfl_buf: Vec::new(), mod_rate: 1.0, nudge: 0.0, motion: Motion::None, brake_dur: 1.5, slip: true, slip_sec: None, rolling: false, roll_prev: (false, 0.0, 0.0), slicer: None, filter: 0.5, trim: 0.5, cfilt: crate::fx::ColorFilter::new(), cfx: Fx::new(sr as f32), cfx_kind: crate::fx::FxKind::Filter, loop_in: 0.0, loop_out: 0.0, loop_on: false, loop_beats: 4.0, view: None, stem_mask: 15, stem_gains: [1.0; 4], z: None, z_on: false, z_gain: [1.0; 4], prev_view: None, xf: 0.0, loudness: 0.0, peak: 1.0, norm_db: 0.0, scrub_target: None, scrub_v: 0.0, level: 0.0, gain_prev: 0.0, lvl: [0.0; 2],
         }
     }
 
@@ -438,6 +469,8 @@ impl Deck {
         self.loop_in = 0.0;
         self.loop_out = 0.0;
         self.view = None;
+        self.part_view = None;
+        self.p_ready = false;
         self.z = None;
         self.stem_mask = 15;
         self.pos = 0.0;
@@ -472,6 +505,11 @@ impl Deck {
             self.xf = 0.0;
         }
         self.view = view;
+    }
+
+    /// guadagno lineare del TRIM
+    pub fn trim_gain(&self) -> f32 {
+        10f32.powf((self.trim.clamp(0.0, 1.0) - 0.5) * 24.0 / 20.0)
     }
 
     pub fn rate(&self) -> f64 {
@@ -777,20 +815,22 @@ impl Deck {
         }
         self.set_pos_sec(target);
     }
-    /// Loop roll: finche' e' tenuto, ripete `beats` battiti (partendo dalla griglia di quella lunghezza se QUANTIZE e' acceso).
-    /// Con SLIP al rilascio il brano riprende da dove sarebbe arrivato senza il loop.
+    /// Loop roll: ripete `beats` battiti dal battito piu' vicino (con QUANTIZE). Al rilascio il brano prosegue da dove si trova il loop.
     pub fn roll_on(&mut self, beats: f64) {
         let Some(t) = self.track.clone() else { return };
         if beats <= 0.0 { return; }
         if !self.rolling {
             self.roll_prev = (self.loop_on, self.loop_in, self.loop_out);
             self.rolling = true;
-            self.slip_begin();
+            // il loop roll non usa lo SLIP: al rilascio il brano prosegue da dove si trova il loop, non salta avanti
         }
         let now = self.pos_sec();
         let (start, end) = match t.beat_pos(now) {
             Some(b) => {
-                let b0 = if self.quantize { (b / beats).floor() * beats } else { b };
+                // con QUANTIZE il loop parte dal battito (o dalla suddivisione, se la fetta e' piu' corta di un battito) piu' vicino al punto premuto:
+                // non dalla griglia della lunghezza intera, che per fette lunghe farebbe partire il loop in anticipo di meta' fetta
+                let unit = beats.min(1.0);
+                let b0 = if self.quantize { (b / unit).round() * unit } else { b };
                 (t.time_at_beat_pos(b0).unwrap_or(now), t.time_at_beat_pos(b0 + beats).unwrap_or(now + beats * 0.5))
             }
             None => (now, now + beats * 60.0 / t.bpm.max(1.0)),
@@ -798,6 +838,10 @@ impl Deck {
         self.loop_in = start * self.sr as f64;
         self.loop_out = end * self.sr as f64;
         self.loop_on = true;
+        // con QUANTIZE il roll riparte subito dall'inizio della fetta: si sente la ripetizione dal primo colpo, senza finire prima il pezzo in corso
+        if self.quantize && (start - now).abs() > 1e-4 {
+            self.set_pos_sec(start);
+        }
     }
     pub fn roll_off(&mut self) {
         if !self.rolling { return; }
@@ -1046,6 +1090,67 @@ impl Deck {
         z.cur = Some(to);
     }
 
+    /// Vista della sola parte che riceve l'effetto (somma degli stem scelti, ai loro volumi), per il brano `path`.
+    pub fn set_part(&mut self, path: String, view: Option<Arc<Vec<f32>>>, mask: u8) {
+        self.part_mask = mask;
+        self.part_view = view.map(|v| (path, v));
+        self.p_ready = false;
+    }
+
+    /// Sound Color FX: `filter` 0..1 (0,5 = neutro) = quantita' dell'effetto (distanza dal centro) e, dove serve, il suo verso
+    fn color_fx(&mut self, out: &mut [f32]) {
+        use crate::fx::FxKind as K;
+        let p = self.filter;
+        let d = ((p - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+        let on = d > 0.04;
+        let f = &mut self.cfx;
+        if f.kind != self.cfx_kind { f.kind = self.cfx_kind; f.reset_state(); }
+        f.on = on;
+        f.wet = (d * 1.2).min(1.0);
+        match self.cfx_kind {
+            K::Reverb => { f.param = 0.75; f.param2 = 0.5; f.param3 = 0.0; }
+            K::Echo => { f.param = 0.5; f.param2 = 0.35 + 0.4 * d; f.div = 3; f.feel = 0; }
+            K::Crush => { f.param = d; f.param2 = d * 0.6; f.wet = 1.0; }
+            K::Noise => { f.param = 0.3 + 0.5 * d; f.param2 = 0.5; }
+            K::Pitch => { f.param = p; f.wet = if on { 1.0 } else { 0.0 }; }
+            _ => {}
+        }
+        let (bl, bp) = (self.beat_len(), self.beat_pos_now());
+        self.cfx.process(out, bl, bp);
+    }
+
+    /// Beatgrid: riscrive il blocco leggendo dal brano le fette riordinate dal pattern (con una dissolvenza di 2 ms ai bordi)
+    fn apply_slicer(&self, out: &mut [f32], data: &[f32], track: &Track, p0: f64, r: f64) {
+        let Some(pat) = self.slicer.map(|g| GRID_PATTERNS[g.min(GRID_PATTERNS.len() - 1)]) else { return };
+        let frames = track.frames();
+        let sr = self.sr as f64;
+        let n = out.len() / 2;
+        let anchor = track.downbeat as f64;
+        let fade = (sr * 0.002).max(1.0);
+        for i in 0..n {
+            let p = p0 + i as f64 * r;
+            let t = p / sr;
+            let Some(b) = track.beat_pos(t) else { continue };
+            let s = ((b - anchor) / 0.5).floor();
+            let j = (s.rem_euclid(8.0)) as usize;
+            let m = pat[j];
+            if m == 255 { out[i * 2] = 0.0; out[i * 2 + 1] = 0.0; continue; }
+            let bm = b + (m as f64 - j as f64) * 0.5;
+            let Some(tm) = track.time_at_beat_pos(bm) else { continue };
+            let pm = tm * sr;
+            if pm < 0.0 || pm >= frames as f64 { out[i * 2] = 0.0; out[i * 2 + 1] = 0.0; continue; }
+            let ip = pm.floor() as isize;
+            let f = (pm - ip as f64) as f32;
+            // distanza dai bordi della fetta, in frame
+            let slice_frames = 0.5 * track.local_bpm(t).max(1.0).recip() * 60.0 * sr;
+            let frac = (b - anchor) / 0.5 - s;
+            let (since, until) = (frac * slice_frames, (1.0 - frac) * slice_frames);
+            let g = ((since / fade).min(1.0).min(until / fade)).clamp(0.0, 1.0) as f32;
+            out[i * 2] = cubic(data, ip, f, 0, frames) * g;
+            out[i * 2 + 1] = cubic(data, ip, f, 1, frames) * g;
+        }
+    }
+
     pub fn render(&mut self, out: &mut [f32], target_gain: f32) {
         out.iter_mut().for_each(|v| *v = 0.0);
         if self.pfl {
@@ -1064,6 +1169,11 @@ impl Deck {
         }
         let data: Arc<Vec<f32>> = if z_live { self.z.as_ref().map(|z| z.buf.clone()).unwrap_or_else(|| track.data.clone()) } else { self.view.clone().unwrap_or_else(|| track.data.clone()) };
         let prev = if z_live { None } else { self.prev_view.clone() };
+        let part_data: Option<Arc<Vec<f32>>> = if !z_live && self.part_mask != 0 && self.part_fx.on {
+            self.part_view.as_ref().filter(|(p, v)| *p == track.path && v.len() == data.len()).map(|(_, v)| v.clone())
+        } else { None };
+        self.part_out.clear();
+        if part_data.is_some() { self.part_out.resize(out.len(), 0.0); }
         let xf_len = (self.sr as f32 * 0.09).max(1.0);
         let xf0 = self.xf;
         let lp_on = self.loop_on && self.loop_out > self.loop_in + 64.0;
@@ -1077,6 +1187,7 @@ impl Deck {
         let frames = track.frames();
         if !scrubbing { self.motion_step(n); }
         let r = self.rate() * self.mod_rate * (1.0 + self.nudge);
+        let grid_p0 = self.pos - self.lead;
         let use_stretch = self.use_stretch() && !scrubbing && self.motion == Motion::None;
 
         if scrubbing {
@@ -1118,7 +1229,33 @@ impl Deck {
                 self.stretch.set_transpose_factor_semitones(transpose, None);
                 self.last_transpose = transpose;
             }
+            if part_data.is_some() && (transpose - self.last_transpose_p).abs() > 1e-4 {
+                self.stretch_p.set_transpose_factor_semitones(transpose, None);
+                self.last_transpose_p = transpose;
+            }
             let lead = self.target_lead();
+            let pre_main = !self.stretch_mode || self.need_preroll;
+            if part_data.is_some() && (pre_main || !self.p_ready) {
+                // la parte riparte con la stessa rincorsa del brano (anche se e' solo lei a ripartire)
+                let l = if pre_main { lead } else { self.lead };
+                let p0 = if pre_main { self.pos - self.lead + lead } else { self.pos };
+                let p = p0.floor() as isize;
+                let n_pre = l.ceil() as usize + 512;
+                let q0 = p - (n_pre as f64 * r).round() as isize;
+                let pre_len = (p - q0).max(0) as usize;
+                let pd = part_data.as_ref().unwrap();
+                let mut pre_in = vec![0f32; pre_len * 2];
+                for k in 0..pre_len {
+                    let f = q0 + k as isize;
+                    if f >= 0 && (f as usize) < frames {
+                        pre_in[k * 2] = pd[f as usize * 2];
+                        pre_in[k * 2 + 1] = pd[f as usize * 2 + 1];
+                    }
+                }
+                self.stretch_p.reset();
+                let mut pre_out = vec![0f32; n_pre * 2];
+                self.stretch_p.process(&pre_in, &mut pre_out);
+            }
             if !self.stretch_mode || self.need_preroll {
                 // cambio modalita' o salto: mantieni la posizione ascoltata e ricarica lo stretcher
                 let heard = self.pos - self.lead;
@@ -1169,6 +1306,22 @@ impl Deck {
                 }
             }
             self.stretch.process(&self.in_buf, &mut *out);
+            if let Some(pd) = part_data.as_ref() {
+                self.in_buf_p.clear();
+                self.in_buf_p.resize(in_len * 2, 0.0);
+                for k in 0..in_len {
+                    let mut f = start + k as isize;
+                    if lp_on && f as f64 >= lp_out {
+                        f = (lp_in + (f as f64 - lp_in) % lp_len).floor() as isize;
+                    }
+                    if f >= 0 && (f as usize) < frames {
+                        self.in_buf_p[k * 2] = pd[f as usize * 2];
+                        self.in_buf_p[k * 2 + 1] = pd[f as usize * 2 + 1];
+                    }
+                }
+                self.stretch_p.process(&self.in_buf_p, &mut self.part_out);
+                self.p_ready = true;
+            }
             self.pos += n as f64 * r;
             if lp_on && self.pos >= lp_out {
                 self.pos = lp_in + (self.pos - lp_in) % lp_len;
@@ -1181,6 +1334,7 @@ impl Deck {
                 self.stretch_mode = false;
             }
             self.need_preroll = false;
+            self.p_ready = false;
             for i in 0..n {
                 let ip = self.pos.floor() as isize;
                 let t = (self.pos - ip as f64) as f32;
@@ -1193,6 +1347,10 @@ impl Deck {
                     }
                     out[i * 2] = l;
                     out[i * 2 + 1] = rr;
+                    if let Some(pd) = part_data.as_ref() {
+                        self.part_out[i * 2] = cubic(pd, ip, t, 0, frames);
+                        self.part_out[i * 2 + 1] = cubic(pd, ip, t, 1, frames);
+                    }
                 }
                 self.pos += r;
                 if lp_on && self.pos >= lp_out {
@@ -1208,6 +1366,10 @@ impl Deck {
             self.playing = false;
         }
 
+        if self.slicer.is_some() && !scrubbing && self.motion == Motion::None && self.playing {
+            self.apply_slicer(out, &data, &track, grid_p0, r);
+        }
+
         if prev.is_some() {
             self.xf += n as f32 / xf_len;
             if self.xf >= 1.0 {
@@ -1216,16 +1378,32 @@ impl Deck {
             }
         }
 
+        if part_data.is_some() {
+            // effetto su una parte: all'uscita si somma solo la differenza (parte effettata meno parte originale, gia' presente nel mix)
+            let (bl, bp) = (self.beat_len(), self.beat_pos_now());
+            self.part_dry.clear();
+            self.part_dry.extend_from_slice(&self.part_out);
+            self.part_fx.process(&mut self.part_out, bl, bp);
+            for ((o, w), d) in out.iter_mut().zip(self.part_out.iter()).zip(self.part_dry.iter()) { *o += *w - *d; }
+        } else {
+            self.p_ready = false;
+        }
         self.eq.set(self.eq_knobs);
         self.eq.process(out);
-        self.cfilt.process(out, self.sr as f32, self.filter, true);
+        if self.cfx_kind == crate::fx::FxKind::Filter {
+            self.cfilt.process(out, self.sr as f32, self.filter, true);
+        } else {
+            // Sound Color FX: la manopola del filtro governa l'effetto scelto (al centro: spento)
+            if self.cfilt.active() { self.cfilt.process(out, self.sr as f32, 0.5, false); }
+            self.color_fx(out);
+        }
         let bl = self.beat_len();
         let bp = self.beat_pos_now();
         self.fx.process(out, bl, bp);
 
         // preascolto: segnale dopo EQ ed effetti e dopo la normalizzazione, prima del fader di canale e del crossfader
         if self.pfl {
-            let ng = 10f32.powf(self.norm_db as f32 / 20.0);
+            let ng = 10f32.powf(self.norm_db as f32 / 20.0) * self.trim_gain();
             for (p, o) in self.pfl_buf.iter_mut().zip(out.iter()) {
                 *p = *o * ng;
             }
@@ -1277,6 +1455,13 @@ impl Deck {
         fx.div = self.fx.div;
         fx.feel = self.fx.feel;
         self.fx = fx;
+        self.cfx = Fx::new(new_sr as f32);
+        self.part_fx = Fx::new(new_sr as f32);
+        self.part_view = None;
+        self.part_mask = 0;
+        self.stretch_p = Stretch::preset_default(2, new_sr);
+        self.p_ready = false;
+        self.last_transpose_p = 1e9;
         self.cfilt = crate::fx::ColorFilter::new();
         self.loop_on = false;
         self.stretch = Stretch::preset_default(2, new_sr);
@@ -1680,6 +1865,9 @@ pub struct Mixer {
     /// cuffie: volume, mix fra preascolto (0) e master (1), e bus verso l'uscita cuffie
     pub hp_vol: f32,
     pub hp_mix: f32,
+    /// preascolto del sampler (tasto CUE del sampler): i pad vanno anche in cuffia
+    pub pad_pfl: bool,
+    pad_pfl_buf: Vec<f32>,
     /// CUE MIX: manopola fra i canali in preascolto, 0 = solo il lato A (deck 1/3), 1 = solo il lato B (deck 2/4), al centro entrambi
     pub cue_mix: f32,
     pub cue_bus: Arc<CueBus>,
@@ -1698,6 +1886,8 @@ pub struct Mixer {
     seq_hits: Vec<crate::seq::Hit>,
     /// mandata effetti della batteria (pad e sequencer): bus separato, un effetto proprio e la quantita' inviata
     pub seq_fx: Fx,
+    /// effetto sul master (uscita dei canali FX del controller: MASTER / tutti)
+    pub master_fx: Fx,
     pub seq_send: f32,
     /// strumento VST3 (vsthost.rs): suona in un bus a parte sommato al master
     pub inst: crate::vsthost::InstSlot,
@@ -1733,6 +1923,8 @@ impl Mixer {
             link: None,
             hp_vol: 0.8,
             hp_mix: 0.0,
+            pad_pfl: false,
+            pad_pfl_buf: Vec::new(),
             cue_mix: 0.5,
             cue_bus: Arc::new(CueBus::new(sr)),
             hp_buf: Vec::new(),
@@ -1745,6 +1937,7 @@ impl Mixer {
             seq: Default::default(),
             seq_hits: Vec::new(),
             seq_fx: Fx::new(sr as f32),
+            master_fx: Fx::new(sr as f32),
             seq_send: 0.0,
             inst: Default::default(),
             drum_buf: Vec::new(),
@@ -1780,11 +1973,12 @@ impl Mixer {
             self.scratch.resize(out.len(), 0.0);
         }
         let x = self.crossfader * std::f32::consts::FRAC_PI_2;
-        let (ga, gb) = (x.cos(), x.sin());
+        // curva a potenza costante con il centro a guadagno pieno (come i mixer): al centro entrambi i lati suonano a 0 dB, non a -3 dB
+        let (ga, gb) = ((x.cos() * std::f32::consts::SQRT_2).min(1.0), (x.sin() * std::f32::consts::SQRT_2).min(1.0));
         self.zmix_step();
         for d in self.decks.iter_mut() {
             let xf = if d.z_on { 1.0 } else { match d.xf_assign { 0 => ga, 1 => gb, _ => 1.0 } };
-            let g = d.volume * d.volume * xf * 10f32.powf(d.norm_db as f32 / 20.0);
+            let g = d.volume * d.volume * xf * 10f32.powf(d.norm_db as f32 / 20.0) * d.trim_gain();
             let buf = &mut self.scratch[..out.len()];
             d.render(buf, g);
             for (o, s) in out.iter_mut().zip(buf.iter()) {
@@ -1796,10 +1990,21 @@ impl Mixer {
         // resta a tempo con due brani a BPM diversi
         let refs: [Option<(f64, f64)>; NUM_DECKS] = if self.pad_sync { std::array::from_fn(|d| self.pad_reference(d)) } else { [None; NUM_DECKS] };
         let (sr, vol, sync_on) = (self.sr, self.sampler_vol, self.pad_sync);
+        let mut pfl_pads = std::mem::take(&mut self.pad_pfl_buf);
+        pfl_pads.clear();
+        if self.pad_pfl { pfl_pads.resize(out.len(), 0.0); }
         for (i, p) in self.pads.iter_mut().enumerate() {
             if !p.playing && !p.armed { continue; }
-            p.render(out, sr, vol, sync_on, refs[i / PADS_PER_DECK]);
+            if self.pad_pfl {
+                // il campione va nel master e anche nel preascolto delle cuffie
+                let mut tmp = vec![0f32; out.len()];
+                p.render(&mut tmp, sr, vol, sync_on, refs[i / PADS_PER_DECK]);
+                for ((o, c), t) in out.iter_mut().zip(pfl_pads.iter_mut()).zip(tmp.iter()) { *o += *t; *c += *t; }
+            } else {
+                p.render(out, sr, vol, sync_on, refs[i / PADS_PER_DECK]);
+            }
         }
+        self.pad_pfl_buf = pfl_pads;
         // sequencer: tempo e fase dal deck guida (AUTO), da un deck scelto o liberi; i colpi partono al campione giusto del blocco
         let rf = match self.seq.mode { 0 => self.beat_reference(), n @ 1..=4 => self.deck_reference(n as usize - 1), _ => None };
         let mut hits = std::mem::take(&mut self.seq_hits);
@@ -1838,6 +2043,11 @@ impl Mixer {
         self.drum_buf = db;
         let inst_ref = self.beat_reference();
         self.inst.render(out, self.sr as f64, inst_ref);
+        if self.master_fx.on {
+            // effetto sul master: tempo e fase dal deck guida (se non suona niente, 120 BPM)
+            let (bpm, bp) = inst_ref.unwrap_or((120.0, 0.0));
+            self.master_fx.process(out, (60.0 / bpm.max(20.0)) as f32, bp);
+        }
         let (mut pl, mut pr) = (0f32, 0f32);
         for f in out.chunks_exact_mut(2) {
             for (c, v) in f.iter_mut().enumerate() {
@@ -1864,7 +2074,7 @@ impl Mixer {
 
     /// Bus cuffie: somma del preascolto dei deck con PFL acceso, mescolata al master secondo `hp_mix`.
     fn render_cue(&mut self, master: &[f32]) {
-        let any = self.decks.iter().any(|d| d.pfl);
+        let any = self.decks.iter().any(|d| d.pfl) || self.pad_pfl;
         if !any && self.hp_mix < 0.001 {
             self.cue_bus.clear();
             return;
@@ -1880,6 +2090,9 @@ impl Mixer {
             for (h, p) in self.hp_buf.iter_mut().zip(d.pfl_buf.iter()) {
                 *h += *p * g;
             }
+        }
+        if self.pad_pfl && self.pad_pfl_buf.len() == n {
+            for (h, p) in self.hp_buf.iter_mut().zip(self.pad_pfl_buf.iter()) { *h += *p; }
         }
         let v = self.hp_vol * self.hp_vol;
         for (h, m) in self.hp_buf.iter_mut().zip(master.iter()) {
@@ -1909,6 +2122,10 @@ impl Mixer {
         let o = &self.seq_fx;
         nf.kind = o.kind; nf.on = o.on; nf.wet = o.wet; nf.param = o.param; nf.param2 = o.param2; nf.param3 = o.param3; nf.wfilt = o.wfilt; nf.div = o.div; nf.feel = o.feel;
         self.seq_fx = nf;
+        let mut mf = Fx::new(new_sr as f32);
+        let o = &self.master_fx;
+        mf.kind = o.kind; mf.on = o.on; mf.wet = o.wet; mf.param = o.param; mf.param2 = o.param2; mf.param3 = o.param3; mf.wfilt = o.wfilt; mf.div = o.div; mf.feel = o.feel;
+        self.master_fx = mf;
         self.sr = new_sr;
         self.cue_bus.set_sr(new_sr);
         self.scratch.clear();
@@ -2155,7 +2372,7 @@ impl Mixer {
     }
 
     /// Normalizza il volume del deck appena caricato: lo porta alla loudness con cui si sente il brano che suona
-    /// su un altro deck; se nessuno suona usa il riferimento (-14 LUFS). Il guadagno e' limitato a -12/+9 dB
+    /// su un altro deck; se nessuno suona usa il riferimento (-9 LUFS). Il guadagno e' limitato a -12/+9 dB
     /// e non porta mai il picco oltre il fondo scala.
     pub fn normalize_deck(&mut self, deck: usize) {
         if deck >= NUM_DECKS { return; }
@@ -2234,6 +2451,7 @@ impl Mixer {
                     slip: d.slip,
                     armed: d.armed,
                     rolling: d.rolling,
+                    grid: d.slicer.map_or(-1, |g| g as i32),
                     motion: match d.motion { Motion::None => 0, Motion::Brake => 1, Motion::Spin(..) => 2, Motion::Reverse => 3, Motion::Resume => 4 },
                     filter: d.filter,
                     loop_on: d.loop_on,
@@ -2266,6 +2484,7 @@ impl Mixer {
             auto_gain: self.auto_gain,
             hp_vol: self.hp_vol,
             hp_mix: self.hp_mix,
+            pad_pfl: self.pad_pfl,
             cue_mix: self.cue_mix,
             cpu: self.cpu,
         }
@@ -2315,6 +2534,8 @@ pub struct DeckState {
     pub slip: bool,
     pub armed: bool,
     pub rolling: bool,
+    /// Beatgrid: pattern attivo (-1 = spento)
+    pub grid: i32,
     /// 0 normale, 1 freno, 2 spinback, 3 reverse, 4 ripartenza
     pub motion: u8,
     pub filter: f32,
@@ -2378,6 +2599,7 @@ pub struct Snapshot {
     pub auto_gain: bool,
     pub hp_vol: f32,
     pub hp_mix: f32,
+    pub pad_pfl: bool,
     pub cue_mix: f32,
     pub cpu: f32,
     pub pad_sync: bool,
@@ -2843,11 +3065,11 @@ mod tests {
         m.decks[1].loudness = -12.0;
         m.normalize_deck(1);
         assert!((m.decks[1].norm_db - 5.0).abs() < 1e-9, "{}", m.decks[1].norm_db);
-        // nessun brano in riproduzione: riferimento -14 LUFS; troppo forte viene abbassato
+        // nessun brano in riproduzione: riferimento -9 LUFS; troppo forte viene abbassato
         m.decks[0].playing = false;
         m.decks[1].loudness = -6.0;
         m.normalize_deck(1);
-        assert!((m.decks[1].norm_db + 8.0).abs() < 1e-9);
+        assert!((m.decks[1].norm_db + 3.0).abs() < 1e-9);
         m.auto_gain = false;
         m.normalize_deck(1);
         assert_eq!(m.decks[1].norm_db, 0.0);
@@ -3072,6 +3294,37 @@ mod tests {
             }
         }
         assert!(max_step < 0.1, "scatto nel cambio di stem: {max_step}");
+    }
+
+    /// effetto su una parte: tocca solo la parte scelta (con e senza stretcher), il resto del mix resta com'e'
+    #[test]
+    fn part_fx_touches_only_its_part() {
+        let sr = 44100u32;
+        let rms = |b: &[f32]| (b.iter().map(|v| v * v).sum::<f32>() / b.len() as f32).sqrt();
+        let part_sine: Vec<f32> = (0..30 * sr as usize).flat_map(|i| { let v = 0.5 * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sr as f32).sin(); [v, v] }).collect();
+        for keylock in [false, true] {
+            let run = |part: Option<Vec<f32>>, fx_on: bool| {
+                let mut d = Deck::new(sr, 0);
+                let t = sine_track(sr, 30.0, 440.0);
+                let path = t.path.clone();
+                d.load(t);
+                d.playing = true;
+                d.keylock = keylock;
+                if let Some(v) = part { d.set_part(path, Some(Arc::new(v)), 8); }
+                d.part_fx.on = fx_on;
+                d.part_fx.kind = crate::fx::FxKind::Filter;
+                d.part_fx.param = 0.0; // passa-basso estremo: spegne i 440 Hz
+                let mut buf = vec![0f32; 1024];
+                for _ in 0..60 { d.render(&mut buf, 1.0); }
+                rms(&buf)
+            };
+            let plain = run(None, false);
+            let part_is_everything = run(Some(part_sine.clone()), true);
+            let part_is_silent = run(Some(vec![0f32; 30 * sr as usize * 2]), true);
+            assert!(plain > 0.05, "keylock {keylock}: il brano suona ({plain})");
+            assert!(part_is_everything < plain * 0.3, "keylock {keylock}: la parte filtrata deve calare: {part_is_everything} contro {plain}");
+            assert!((part_is_silent - plain).abs() < plain * 0.05, "keylock {keylock}: una parte muta non cambia il resto: {part_is_silent} contro {plain}");
+        }
     }
 
     /// loop: la posizione resta dentro l'intervallo e l'audio e' continuo (varispeed e keylock)
@@ -3531,6 +3784,26 @@ mod tests {
         for _ in 0..((secs * sr as f64) / 256.0).round() as usize { d.render(&mut buf, 1.0); }
     }
 
+    /// Beatgrid: il pattern "taglio" toglie una fetta su due (circa meta' dei campioni a zero); da spento il suono e' continuo
+    #[test]
+    fn beatgrid_gate_silences_every_other_slice() {
+        let sr = 44100;
+        let silent_share = |pattern: Option<usize>| {
+            let mut d = grid_deck(sr);
+            d.slicer = pattern;
+            let (mut zero, mut tot) = (0usize, 0usize);
+            let mut buf = vec![0f32; 512];
+            for _ in 0..((3.0 * sr as f64) / 256.0) as usize {
+                d.render(&mut buf, 1.0);
+                for f in buf.chunks_exact(2) { tot += 1; if f[0].abs() < 1e-6 && f[1].abs() < 1e-6 { zero += 1; } }
+            }
+            zero as f64 / tot as f64
+        };
+        assert!(silent_share(None) < 0.05, "da spento non deve esserci silenzio");
+        let g = silent_share(Some(4));
+        assert!(g > 0.4 && g < 0.6, "il taglio deve togliere circa meta': {g}");
+    }
+
     /// hot cue su un kick: il transiente non deve perdere energia, con e senza key lock
     #[test]
     fn hot_cue_keeps_the_kick_attack() {
@@ -3598,9 +3871,9 @@ mod tests {
         assert!(d.pos_sec() >= 0.0);
     }
 
-    /// loop roll: ripete finche' e' tenuto; con SLIP al rilascio si ritorna dove il brano sarebbe arrivato
+    /// loop roll: al rilascio il brano prosegue dal loop (niente salto avanti, anche con SLIP)
     #[test]
-    fn roll_with_slip_resumes_on_the_virtual_position() {
+    fn roll_resumes_from_the_loop_without_jumping_ahead() {
         let sr = 44100;
         for slip in [true, false] {
             let mut d = grid_deck(sr);
@@ -3616,13 +3889,11 @@ mod tests {
             assert!(p > a - 0.1 && p < b + 0.1, "durante il roll la testina resta nel loop: {p} ({a}..{b})");
             d.roll_off();
             assert!(!d.loop_on);
-            if slip {
-                assert!((d.pos_sec() - (start + 1.0)).abs() < 0.06, "al rilascio riprende dal punto virtuale: {} (atteso {})", d.pos_sec(), start + 1.0);
-            } else {
-                assert!(d.pos_sec() < b + 0.1, "senza slip riprende dal loop");
-            }
+            // il roll non salta avanti (neppure con SLIP): il brano prosegue dal loop
+            assert!(d.pos_sec() < b + 0.1, "il brano non deve saltare avanti: {} (loop {a}..{b}, slip {slip})", d.pos_sec());
+            let _ = start;
             run_blocks(&mut d, 0.3, sr);
-            assert!(d.pos_sec() > p || slip, "dopo il rilascio il brano riparte");
+            assert!(d.pos_sec() > p - 0.3, "dopo il rilascio il brano riparte");
         }
     }
 

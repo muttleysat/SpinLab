@@ -186,7 +186,7 @@ impl ColorFilter {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum FxKind { Filter, Echo, Reverb, Flanger, PingPong, Phaser, Crush, Gater, Scatter, Noise }
+pub enum FxKind { Filter, Echo, Reverb, Flanger, PingPong, Phaser, Crush, Gater, Scatter, Noise, Pitch }
 
 /// durate dei passi in battiti (TIME): 1/16 .. 4 battiti
 pub const DIVS: [f64; 7] = [0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0];
@@ -196,7 +196,7 @@ impl FxKind {
         match s {
             "echo" => FxKind::Echo, "reverb" => FxKind::Reverb, "flanger" => FxKind::Flanger, "pingpong" => FxKind::PingPong,
             "phaser" => FxKind::Phaser, "crush" => FxKind::Crush, "gater" => FxKind::Gater, "scatter" => FxKind::Scatter,
-            "noise" => FxKind::Noise, _ => FxKind::Filter,
+            "noise" => FxKind::Noise, "pitch" => FxKind::Pitch, _ => FxKind::Filter,
         }
     }
 }
@@ -248,6 +248,10 @@ pub struct Fx {
     lfo: f32,
     fl: [Vec<f32>; 2],
     flpos: usize,
+    /// trasposizione (PITCH): linea di ritardo con due letture sfasate
+    ps: [Vec<f32>; 2],
+    ps_w: usize,
+    ps_ph: f32,
 }
 
 impl Fx {
@@ -270,6 +274,7 @@ impl Fx {
             delay: [vec![0.0; (sr * 2.0) as usize], vec![0.0; (sr * 2.0) as usize]],
             dpos: 0, combs: [c0, c1], aps: [a0, a1], lfo: 0.0,
             fl: [vec![0.0; 2048], vec![0.0; 2048]], flpos: 0,
+            ps: [vec![0.0; 16384], vec![0.0; 16384]], ps_w: 0, ps_ph: 0.0,
         }
     }
 
@@ -301,6 +306,7 @@ impl Fx {
             FxKind::Gater => self.gater(buf, beat_pos, inc),
             FxKind::Scatter => self.scatter(buf, beat_pos, inc),
             FxKind::Noise => self.noise(buf),
+            FxKind::Pitch => self.pitch(buf),
         }
         if wf {
             for (o, d) in buf.iter_mut().zip(self.wdry.iter()) {
@@ -514,6 +520,34 @@ impl Fx {
 
     /// Noise sweep: rumore bianco filtrato che si aggiunge al suono. CUTOFF = frequenza (passa-basso sotto il centro,
     /// passa-alto sopra), RESO = risonanza, MIX = livello.
+    /// Cambio di intonazione (±12 semitoni, 0,5 = nessuno): due letture della stessa linea di ritardo che scorrono a velocita' diversa,
+    /// sfumate una nell'altra. WET = quanto suono trasposto si mescola all'originale.
+    fn pitch(&mut self, buf: &mut [f32]) {
+        let n = self.ps[0].len();
+        let win = (0.04 * self.sr).min(n as f32 * 0.45);
+        let ratio = 2f32.powf((self.param - 0.5) * 2.0);
+        let dph = (1.0 - ratio) / win;
+        for f in buf.chunks_exact_mut(2) {
+            self.ps_ph = (self.ps_ph + dph).rem_euclid(1.0);
+            let taps = [self.ps_ph, (self.ps_ph + 0.5).rem_euclid(1.0)];
+            for c in 0..2 {
+                self.ps[c][self.ps_w] = f[c];
+                let mut y = 0.0;
+                for p in taps {
+                    let d = p * win + 1.0;
+                    let rp = self.ps_w as f32 - d;
+                    let rp = if rp < 0.0 { rp + n as f32 } else { rp };
+                    let i0 = rp.floor() as usize % n;
+                    let fr = rp - rp.floor();
+                    let s = self.ps[c][i0] * (1.0 - fr) + self.ps[c][(i0 + 1) % n] * fr;
+                    let g = (std::f32::consts::PI * p).sin();
+                    y += s * g * g;
+                }
+                f[c] = f[c] * (1.0 - self.wet) + y * self.wet;
+            }
+            self.ps_w = (self.ps_w + 1) % n;
+        }
+    }
     fn noise(&mut self, buf: &mut [f32]) {
         let fc = (100.0 * 2f32.powf(7.0 * self.param)).min(self.sr * 0.45);
         let k = 1.0 / (0.6 + 4.0 * self.param2);
@@ -737,6 +771,23 @@ mod timed_fx_tests {
     }
 
     /// bitcrusher: pochi livelli distinti; scatter: AMOUNT 0 lascia passare, AMOUNT 1 cambia il suono ma resta in tempo
+    #[test]
+    fn pitch_shifts_by_an_octave() {
+        let crossings = |y: &[f32]| y.chunks(2).skip(4000).map(|v| v[0]).collect::<Vec<_>>().windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+        let x = sine(44100 * 2, 440.0, 0.5);
+        let mut f = fx(FxKind::Pitch);
+        f.wet = 1.0; f.param = 0.5;
+        let flat = crossings(&run(&mut f, &x));
+        let mut f = fx(FxKind::Pitch);
+        f.wet = 1.0; f.param = 1.0;
+        let up = crossings(&run(&mut f, &x));
+        let mut f = fx(FxKind::Pitch);
+        f.wet = 1.0; f.param = 0.0;
+        let down = crossings(&run(&mut f, &x));
+        assert!((flat as f32 / up as f32 - 0.5).abs() < 0.08, "+1 ottava: {flat} contro {up}");
+        assert!((flat as f32 / down as f32 - 2.0).abs() < 0.3, "-1 ottava: {flat} contro {down}");
+    }
+
     #[test]
     fn crush_scatter_phaser_and_noise_do_their_job() {
         let x = sine(44100 * 2, 300.0, 0.5);

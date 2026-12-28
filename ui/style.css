@@ -2218,3 +2218,8 @@ body.view-synth #browser, body.view-synth #seqv { display: none; }
 body.ultrawide #synthv, body.ultrawide #seqv { grid-column: 1; grid-row: 2 / 4; margin: 6px; }
 body.ultrawide.view-synth #browser, body.ultrawide.view-seq #browser { display: grid; }
 body.ultrawide.view-synth #stage, body.ultrawide.view-synth #rpanel, body.ultrawide.view-seq #stage, body.ultrawide.view-seq #rpanel { display: none; }
+
+/* cinque manopole per canale (TRIM, FILTER, HI, MID, LOW): un po' piu' piccole per stare tutte nella colonna */
+.strip .kcol .knobwrap:not(.sm) .knob { width: 46px; height: 46px; }
+.strip .kcol .knobwrap:not(.sm) .knob::before { inset: 5px; }
+.strip .kcol .knobwrap:not(.sm) .knob::after { top: 8px; height: 9px; }

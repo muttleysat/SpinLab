@@ -21,3 +21,7 @@ pub fn out_current() -> String {
 }
 
 pub fn send(_bytes: &[u8]) {}
+
+pub fn send_long(_bytes: &[u8]) -> bool {
+    false
+}

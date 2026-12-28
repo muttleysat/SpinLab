@@ -18,13 +18,43 @@ static OUT: Mutex<Option<(String, MidiOutputConnection)>> = Mutex::new(None);
 /// un messaggio in arrivo: porta, stato (con canale), dato 1, dato 2
 type Ev = (Arc<str>, u8, u8, u8);
 
+/// Registrazione dei messaggi MIDI su file (solo se la variabile SPINLAB_MIDILOG indica un percorso): serve a mappare nuovi controller.
+fn midi_log(port: &str, status: u8, d1: u8, d2: u8) {
+    use std::io::Write;
+    static LOG: std::sync::OnceLock<Option<Mutex<(std::fs::File, std::time::Instant)>>> = std::sync::OnceLock::new();
+    let l = LOG.get_or_init(|| {
+        let p = std::env::var("SPINLAB_MIDILOG").ok()?;
+        let f = std::fs::OpenOptions::new().create(true).append(true).open(p).ok()?;
+        Some(Mutex::new((f, std::time::Instant::now())))
+    });
+    if let Some(l) = l {
+        let mut g = l.lock();
+        let ms = g.1.elapsed().as_millis();
+        let _ = writeln!(g.0, "{ms}\t{port}\t{status:02X}\t{d1}\t{d2}");
+    }
+}
+
+fn midi_log_text(t: &str) {
+    use std::io::Write;
+    if let Ok(p) = std::env::var("SPINLAB_MIDILOG") {
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(p) { let _ = writeln!(f, "#\t{t}"); }
+    }
+}
+
 fn handle(m: &Arc<Mutex<Mixer>>, tx: &mpsc::Sender<Ev>, port: &Arc<str>, msg: &[u8]) {
     // orologio, active sensing, sysex: non servono
     if msg.len() < 2 || msg[0] >= 0xF0 {
+        if msg.len() >= 2 && msg[0] == 0xF0 {
+            // SysEx: solo nel registro (serve a scoprire i tasti che non mandano note)
+            let hex: String = msg.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ");
+            midi_log(port, 0xF0, msg.len().min(255) as u8, 0);
+            midi_log_text(&hex);
+        }
         return;
     }
     let (status, d1, d2) = (msg[0], msg[1], msg.get(2).copied().unwrap_or(0));
     let _ = tx.send((port.clone(), status, d1, d2));
+    midi_log(port, status, d1, d2);
     // una tastiera scelta per lo strumento VST3 suona lo strumento (e non i pad della batteria)
     if crate::vsthost::route_midi(m, port, msg) {
         return;
@@ -113,10 +143,31 @@ pub fn out_current() -> String {
     OUT.lock().as_ref().map(|(n, _)| n.clone()).unwrap_or_default()
 }
 
+/// Invia un messaggio di qualunque lunghezza (SysEx compreso) alla porta di uscita aperta.
+pub fn send_long(bytes: &[u8]) -> bool {
+    if bytes.is_empty() {
+        return true;
+    }
+    let mut g = OUT.lock();
+    match g.as_mut() {
+        Some((_, c)) => {
+            if c.send(bytes).is_err() {
+                *g = None;
+                return false;
+            }
+            true
+        }
+        None => false,
+    }
+}
+
 /// Invia byte MIDI grezzi alla porta di uscita aperta.
 pub fn send(bytes: &[u8]) {
     if bytes.is_empty() || bytes.len() > 3 {
         return;
+    }
+    if std::env::var_os("SPINLAB_MIDILOG").is_some() {
+        midi_log_text(&format!("OUT {}", bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")));
     }
     let mut g = OUT.lock();
     if let Some((_, c)) = g.as_mut() {

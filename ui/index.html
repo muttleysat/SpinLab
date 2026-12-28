@@ -63,6 +63,7 @@
     <div class="mtop">
       <button id="autoGain" class="mbtn on" title="AUTO GAIN: un brano caricato prende la stessa loudness di quello che sta suonando"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12h3l2-6 4 12 2-6h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <span class="zmixbox"><button id="zmixBtn" class="zmix" title="Z-MIX: il crossfader fa una transizione con gli stem. Spostandolo da A a B entrano la batteria, poi la voce e la melodia di B mentre escono quelle di A, e i bassi si scambiano sul battito. Spento è un crossfader normale. Funziona anche con gli stem in tempo reale (dove non sono ancora separati suona il brano intero)">Z-MIX</button><button id="zmixSty" class="zmix zsty" title="Stile della transizione di Z-MIX">&#9662;</button></span>
+      <select id="colorFx" class="mbtn colorfx" title="SOUND COLOR FX: l'effetto che la manopola FILTER di ogni canale controlla. Al centro è spento; girandola verso un lato entra e cresce. FILTER = il filtro normale"><option value="0">FILTER</option><option value="1">SPACE</option><option value="2">D.ECHO</option><option value="3">CRUSH</option><option value="4">PITCH</option><option value="5">NOISE</option></select>
       <button id="autoStem" class="mbtn on" title="AUTO STEM: separa in anticipo gli stem di ogni brano che carichi su un deck, così voce e strumentale rispondono subito"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 18V8m5 10V4m5 14V10m5 8V6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     </div>
     <div id="strips"></div>
@@ -172,6 +173,7 @@
     </div>
     <div class="pn" id="pn-sampler">
       <div class="sampler-head"><span>VOL</span><input type="range" id="samplerVol" min="0" max="1.5" step="0.01" value="0.8">
+        <button id="padCue" class="syncbtn" title="CUE del sampler: i pad si sentono anche in cuffia">CUE</button>
         <button id="padSync" class="syncbtn" title="SYNC: i campioni partono sul battito del deck che suona e ne seguono tempo e fase (anche se cambia il tempo)">SYNC</button></div>
       <div id="pads" title="Trascina un file (o un brano della libreria) su un pad · clic: parte, altro clic: si ferma · tasto destro: loop, BPM, sostituisci · tasti 1–8"></div>
     </div>
@@ -399,7 +401,7 @@ SOFTWARE.</pre></details>
     <div class="mmtop"><span>Ultimo messaggio:</span> <code id="mmMon">— muovi un controllo —</code></div>
     <div class="mmtop"><span>Uscita LED:</span> <select id="mmOut"></select>
       <label title="Per i pad delle sezioni del brano: il LED riceve un valore MIDI che dipende dal colore della sezione (la tonalita', da 1 a 127). Serve un controller con pad a colori; la tabella dei colori di ogni modello si regola con le prove sul controller"><input type="checkbox" id="mmLedCol"> LED a colori (sezioni)</label>
-      <span title="Quanti messaggi manda il jog per un giro completo del piatto: regola la sensibilità dello scratch">Jog per giro:</span> <input type="number" id="mmJog" min="50" max="8000" value="800"> <button id="mmCal" title="Gira il piatto di un giro intero: l'app conta gli scatti e regola da sola la sensibilità dello scratch">Calibra il jog</button> <button id="mmAnalyze" title="Muovi un controllo per 8 secondi (per esempio il jog, un po' in un senso e un po' nell'altro): mostra i messaggi che manda">Analizza un controllo</button>
+      <span title="Quanti messaggi manda il jog per un giro completo del piatto: regola la sensibilità dello scratch">Jog per giro:</span> <input type="number" id="mmJog" min="50" max="60000" value="800"> <button id="mmCal" title="Gira il piatto di un giro intero: l'app conta gli scatti e regola da sola la sensibilità dello scratch">Calibra il jog</button> <button id="mmAnalyze" title="Muovi un controllo per 8 secondi (per esempio il jog, un po' in un senso e un po' nell'altro): mostra i messaggi che manda">Analizza un controllo</button>
       <input id="mmFilter" placeholder="Cerca una funzione…"></div>
     <div class="mmtop"><button id="mmIgnore" title="Per i sensori di tocco (l'encoder che si sfiora prima di cliccarlo): premi qui e poi tocca il sensore. Quel messaggio non comanda più nulla e il Learn lo salta">Ignora un tasto…</button><span>Ignorati:</span> <span id="mmIgnList"></span></div>
     <div id="mmList"></div>

@@ -28,8 +28,8 @@ DECK_BTN = {
 for _n in range(1, 9):
     DECK_BTN[f"hotcue_{_n}_activate"] = f"hot{_n}"
     DECK_BTN[f"hotcue_{_n}_clear"] = f"hotclr{_n}"
-DECK_ABS = {"volume": "vol", "rate": "tempo", "super1": "filter"}
-EQ_PARAM = {"parameter1": "low", "parameter2": "mid", "parameter3": "high"}
+DECK_ABS = {"volume": "vol", "rate": "tempo", "super1": "filter", "pregain": "trim"}
+EQ_PARAM = {"parameter1": "low", "parameter2": "mid", "parameter3": "hi"}
 # funzioni dello script (confronto sul nome senza prefisso, minuscolo): contengono -> azione e tipo
 SCRIPT_HINTS = [
     (r"shift(pressed|button)?$", "shift", "btn"),
