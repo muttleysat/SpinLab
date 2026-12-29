@@ -2,8 +2,30 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
-## 0.5.0 — in sviluppo
+## 0.5.0 — 29 dicembre 2026
 
+### Pioneer DDJ-FLX10
+- **Mappatura completa** dell'FLX10: jog e scratch, fader del pitch (14 bit), EQ, **trim**, filtro, fader di canale, crossfader, stem (voce, strumentale, batteria), cue/play con LED lampeggianti come in VirtualDJ e **tutte le sezioni dei pad**: hot cue (con i colori del brano), PAD FX, beat jump, loop roll, sampler, **drums** (SHIFT + hot cue) e **sezioni** (SHIFT + sampler). Premere un tasto di modalità cambia anche il pannello a schermo; i LED si accendono solo per la sezione attiva.
+- **Display dei jog** (sperimentali, si avviano con `SPINLAB_FLXDISP=1`): waveform, copertina (il logo di SpinLab se il brano non ne ha), hot cue e tempi sul controller; i tasti di modalità, le frecce PAGE e il selettore del Beat FX (nome dell'effetto sullo schermo) rispondono come con VirtualDJ. Fader e manopole del controller si leggono all'avvio e alla chiusura di SpinLab tutti i LED si spengono.
+- Uscita **ASIO a 24 bit** (le cuffie del controller passano dal suo driver ASIO).
+- **Beat FX**: gli scatti del selettore sono gli effetti del controller (Low Cut Echo, Trans, Enigma Jet, Flanger, Phaser, Mobius TRI); selettore canale 1-4, MIC e MASTER; ON/OFF e livello. **FX PART SELECT**: tutti e tre i tasti accesi = effetto su tutto il brano; spegnerne uno esclude quella parte (servono gli stem).
+
+### Pad ed effetti
+- **PAD FX** (prima freno/reverse): freno, spinback, reverse e lo slicer **Beatgrid** di VirtualDJ in cinque schemi (shuffle, stutter, stutter lungo, ping-pong, taglio).
+- **Loop roll a otto pad** (da 1/8 di battito fino a 16), a ritenuta come sui Pioneer: il primo pad avvia il loop, gli altri lo accorciano o allungano, ripremere il pad attivo lo ferma. Il brano si ferma durante il roll e il roll non fa mai slip.
+- **Hot cue: 16 per brano** in due pagine (i tasti PAGE del controller; le frecce restano accese fuori dalla prima pagina), con colori vivaci automatici quando ne crei più d'uno.
+- **Pad della batteria sul controller** con due pagine da otto e un colore diverso per ogni pad; la manopola del volume del sampler regola il volume della batteria con la scheda DRUMS aperta.
+- **PFL del sampler**: tasto CUE sul sampler per ascoltare i pad in cuffia.
+- Manopola **trim** su tutti e quattro i canali (−12…+12 dB), mappata sui controller della libreria (dal «pregain» di Mixxx).
+- **Tempo reset** riporta il pitch a zero in modo graduale.
+
+### Suono e controller
+- **Auto gain** acceso di default e più alto (riferimento −9 LUFS); il crossfader non è più 3 dB più basso al centro.
+- Corretti gli **alti dell'EQ** in 26 profili di controller importati (il nome dell'azione era sbagliato e veniva scartato senza avvisi).
+- Le note dei controller DJ non fanno più suonare per errore i pad della batteria.
+- Fader e manopole del controller vengono applicati all'avvio (SpinLab prima partiva sempre con tutti i fader alzati).
+
+### Libreria e live
 - **Pubblica su Mixcloud** (scheda STORICO): carica il set registrato (MP3/M4A, fino a 4 GB) con la tracklist della serata (modificabile), titolo, descrizione, fino a 5 tag, copertina e opzione privato. Usa un token personale «Read and write» creato su mixcloud.com/developers; barra di avanzamento e annullo.
 - **AUTOMIX sui quattro deck**: con il selettore 2|4 su 4 usa tutti i deck e prepara il brano successivo su un deck fermo dal lato opposto del crossfader (legge anche l'assegnazione A/B/T vera).
 - Ultrawide: i pad della batteria non sono più tagliati.

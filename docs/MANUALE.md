@@ -110,14 +110,14 @@ Il pulsante sopra i pad cambia la loro funzione:
 
 | Modalità | Cosa fanno i pad |
 |---|---|
-| **HOT CUE 1–8** | Otto pad su due file. Un clic salva il punto o ci salta. Maiusc + clic lo cancella. **Tasto destro** su un hot cue memorizzato apre il menu: **Nome…** (il nome compare sul pad e sulla forma d'onda), uno dei 9 colori o un colore a scelta, ritorno al colore del tema, elimina. Gli hot cue, con nome e colore, si salvano per brano. Un hot cue vuoto è spento; uno memorizzato si accende del suo colore e fa un breve lampo quando lo richiami. |
+| **HOT CUE 1–8** | Otto pad su due file. Un clic salva il punto o ci salta. Maiusc + clic lo cancella. **Tasto destro** su un hot cue memorizzato apre il menu: **Nome…** (il nome compare sul pad e sulla forma d'onda), uno dei 9 colori o un colore a scelta, ritorno al colore del tema, elimina. Gli hot cue, con nome e colore, si salvano per brano. Un hot cue vuoto è spento; uno memorizzato si accende del suo colore e fa un breve lampo quando lo richiami. Quando ne crei più d'uno ricevono **colori vivaci diversi** in automatico. Gli hot cue sono **16 per brano**: a schermo i pad sono 8, i numeri 9–16 si raggiungono dai tasti PAGE di un controller (vedi [Pioneer DDJ-FLX10](#pioneer-ddj-flx10)) e si vedono come segni sulla waveform. |
 | **BEAT JUMP** | Salta di −2, −1, +1, +2 volte la misura scelta con ‹ ›. |
-| **LOOP ROLL** | Ripete un tratto finché tieni premuto. I pad fanno 1×, 2×, 4× e 8× la lunghezza base (da 1/16 a 1 battito, con ‹ ›). |
-| **FRENO · SPIN · REV · SLIP** | **BRAKE**: il disco si ferma finché tieni premuto. **SPIN**: spinback. **REV**: reverse finché premi. **SLIP**: acceso/spento. |
+| **LOOP ROLL** | **Otto pad**, da 1/8 di battito fino a 16 battiti (la lunghezza del primo pad si cambia con ‹ ›, gli altri sono 2×, 4×, 8×…). Funziona **a ritenuta** come sui Pioneer: il **primo pad** premuto prende un tratto del brano a partire dal battito più vicino e lo mette in loop, e il brano si ferma su quel tratto; **gli altri pad lo accorciano o allungano**; **ripremere il pad attivo** spegne il loop e il brano riprende da dove era il roll, senza salti in avanti. Il loop roll non fa mai slip. |
+| **PAD FX** | Otto pad. **BRAKE**: il disco si ferma finché tieni premuto. **SPIN**: spinback. **REV**: reverse finché premi. Poi cinque schemi di **Beatgrid**, lo slicer di VirtualDJ che taglia le mezze battute della battuta e le ripete o le riordina a tempo: **SHUF** (shuffle, le mezze battute si scambiano a coppie), **STUT** (stutter), **STUT 2** (stutter lungo), **PING** (ping-pong) e **GATE** (silenzio a mezze battute alterne). Ripremere lo schema acceso lo spegne. Il valore con ‹ › è la durata di freno e spinback. |
 
-Nelle modalità diverse dagli hot cue si usano i primi quattro pad.
+Nelle modalità diverse dagli hot cue e dal loop roll si usano i pad necessari (da 4 a 8).
 
-**SLIP**: durante roll, freno e reverse il brano continua «in silenzio» e al rilascio ti ritrovi dove sarebbe arrivato. **Q** attiva la quantizzazione.
+**SLIP** (il pulsante accanto ai pad, o la funzione «Slip» assegnabile a qualsiasi controller): durante freno e reverse il brano continua «in silenzio» e al rilascio ti ritrovi dove sarebbe arrivato. **Q** attiva la quantizzazione.
 
 ### Loop
 
@@ -149,9 +149,9 @@ Sulla waveform grande, quando la prossima sezione (un drop, un chorus…) è a *
 
 ## Il mixer, le cuffie e il preascolto
 
-Ogni canale ha fader, EQ a tre bande (**HI**, **MID**, **LOW**), **FILTER** e un indicatore di livello dopo il fader. Le manopole si girano trascinando in su e in giù (con Maiusc la regolazione è fine) o con la rotella; il doppio clic le riporta al valore iniziale. L'arco colorato attorno alla manopola mostra il valore. Il **crossfader** è in basso; doppio clic lo centra.
+Ogni canale ha fader, **TRIM** (il guadagno del canale: da −12 a +12 dB, al centro 0), EQ a tre bande (**HI**, **MID**, **LOW**), **FILTER** e un indicatore di livello dopo il fader. Le manopole si girano trascinando in su e in giù (con Maiusc la regolazione è fine) o con la rotella; il doppio clic le riporta al valore iniziale. L'arco colorato attorno alla manopola mostra il valore. Il **crossfader** è in basso; doppio clic lo centra.
 
-**AUTO GAIN** porta un brano appena caricato alla stessa sonorità di quello che sta suonando. **AUTO STEM** separa in anticipo gli stem di ogni brano caricato.
+**AUTO GAIN** (acceso di default) porta un brano appena caricato alla stessa sonorità di quello che sta suonando, con un riferimento di −9 LUFS (più forte che in passato); il **crossfader** ha il suo guadagno unitario al centro, senza il calo di 3 dB di prima. **AUTO STEM** separa in anticipo gli stem di ogni brano caricato.
 
 **Cuffie.** I pulsanti **1** e **2** in alto accendono il preascolto (PFL) dei canali. **CUE MIX** dosa tra i due lati, **PHONES** è il volume. Il PFL si accende anche dall'icona delle cuffie sul piatto.
 
@@ -184,6 +184,7 @@ Il pannello **FX** lavora sul deck scelto con i pulsanti **DECK** (1 / 2) sopra 
 - **I tre pomelli** cambiano nome a seconda dell'effetto. Per esempio nell'echo sono **TONE**, **FEEDBACK** e **MIX**.
 - **Quarto pomello (terzo parametro).** Sotto i tre, un quarto pomello cambia nome con l'effetto: il **PRE-DELAY** del reverb (ritardo prima della coda, 0–120 ms), la **PROFONDITÀ** del flanger, l'estensione (**RANGE**) del phaser e dello sweep. Al centro vale come prima. Nel reverb **DAMP** scurisce la coda.
 - **FILTER sull'effetto.** Il pomello **FILTER** è un filtro che agisce **solo sul suono dell'effetto**, senza toccare il brano: a sinistra passa-basso (l'effetto si scurisce), a destra passa-alto, al centro neutro.
+- **Su quali parti agisce (FX PART SELECT).** Se gli stem del brano sono pronti, l'effetto può agire solo su alcune parti. La regola dei tre tasti **voce / strumentale / batteria**: **tutti accesi** = l'effetto va su tutto il brano; **spegnendone uno** l'effetto va solo sulle parti rimaste accese (per esempio, spenta la voce, l'effetto agisce su strumentale e batteria). Servono gli stem preparati («Crea stem»): se non lo sono ancora SpinLab lo segnala e l'effetto resta su tutto il brano.
 - Il pulsante accanto al nome dell'effetto lo accende. Per freno e reverse, tenendo premuto più di 0,35 secondi l'effetto dura quanto la pressione.
 
 ---
@@ -252,7 +253,8 @@ AUTOMIX suona da solo i brani della libreria, uno dopo l'altro, con transizioni 
 - **Il suono del pad.** Sotto i pad c'è la striscia del **pad scelto** (l'ultimo che hai cliccato o suonato dalla tastiera, con il bordo acceso). Le manopole sono descritte nella tabella qui sotto.
 - **Tasto destro su un pad:** **◀ Reverse** (suona il campione al contrario; il pad mostra ◀ davanti al nome), MIDI learn, modo **gate** (suona finché tieni premuto), **aftertouch**, **gruppo choke** (per esempio hi-hat chiuso e aperto che si zittiscono a vicenda), nota MIDI, svuota.
 - **Aftertouch.** Premendo il pad dopo il colpo, il suono cresce. La destinazione è per pad: spento, volume (fino a +60%), intonazione (fino a +7 semitoni) o entrambi. Funziona con l'aftertouch per singolo pad e con quello di canale. Una barra colorata sul pad mostra la pressione.
-- **Note MIDI di default:** i 16 pad rispondono alle note 36–51.
+- **Note MIDI di default:** i 16 pad rispondono alle note 36–51. Le note dei controller DJ con i profili già pronti (per esempio i DDJ) non suonano la batteria: serve l'apprendimento MIDI.
+- **Sul controller.** Con il Pioneer DDJ-FLX10 i pad della batteria si usano con **SHIFT + HOT CUE**: otto pad per pagina, i tasti **PAGE** passano ai pad 9–16, e ogni pad ha un colore suo. Con la scheda DRUMS aperta la manopola **volume del sampler** del controller regola il **volume della batteria**.
 
 | Manopola | Valori | Cosa fa |
 |---|---|---|
@@ -271,6 +273,7 @@ Pad per suoni più lunghi e loop. **Ogni deck ha il suo banco di 8 pad**: il sel
 
 - **Carica:** trascina un file (o un brano della libreria) su un pad, oppure clic su un pad vuoto. Più file trascinati insieme riempiono i pad vuoti che seguono.
 - **Suona:** clic per farlo partire, un altro clic per fermarlo. Tasti **1–8** della tastiera (banco mostrato).
+- **CUE del sampler (PFL).** Il pulsante **CUE** nella testata del pannello manda i pad del sampler anche in **cuffia** per ascoltarli prima di lanciarli (si somma al PFL dei deck).
 - **Tasto destro:** loop acceso o spento, stop, BPM del campione (scritto a mano, ÷2, ×2), sostituisci.
 - **SYNC.** I pad di un banco seguono il **loro deck**: partono sul battito successivo, si allungano o si accorciano sul suo tempo (senza cambiare tonalità) e restano agganciati alla **battuta**: se lanci un loop sul 3 del brano, entra al suo 3, così cassa e rullante cadono al posto giusto. Seguono anche una griglia **flessibile** e si riallineano subito dopo un salto del brano (hot cue, beat jump). Se il deck del banco è fermo seguono il deck che suona. Lo stesso loop caricato nel banco del deck 1 e in quello del deck 2 resta a tempo con due brani a BPM diversi.
 - **BPM del campione.** Si legge dal nome del file quando c'è (per esempio `electro-drums_132bpm.wav`), altrimenti si calcola; un campione che dura un numero intero di battiti è un loop e parte dal suo inizio. Il loop segue la griglia del deck: se la griglia del brano non cade sui colpi, sistemala prima (vedi [Griglia e tonalità](#griglia-e-tonalità)).
@@ -533,6 +536,33 @@ SpinLab funziona con qualsiasi controller MIDI. Le funzioni si assegnano nel pan
 
 SpinLab include **87 profili** già pronti per i controller più diffusi (derivano dalle mappature di Mixxx, GPL). Quando colleghi un controller noto, all'avvio o dopo, compare una **finestra** con il nome, l'immagine (o un disegno generico del tipo di controller) e lo stato (**Collegato** con il nome della porta, oppure **Non collegato**). **Applica la mappatura** carica il profilo al posto di quella attuale; **Non mostrare più per questo controller** la silenzia; **Chiudi** la chiude. Dal pannello MIDI, in alto, il menu **Profilo del controller** con **Applica** fa lo stesso a mano.
 
+### Pioneer DDJ-FLX10
+
+Il **Pioneer DDJ-FLX10** ha un profilo completo. Applicalo dalla finestra del controller (o dal menu **Profilo del controller**). Cosa comanda:
+
+- **Mixer e deck:** jog e scratch, fader del pitch a 14 bit, **TEMPO RESET** (riporta il pitch a zero **gradualmente**), EQ a tre bande, **TRIM**, filtro, fader di canale, crossfader, volume master e cuffie, CUE MIX. I tre pulsanti degli **stem** (drums, vocal, instrument) mutano la parte e **si spengono quando è muta**.
+- **Cue e play** con i LED come in VirtualDJ: il CUE lampeggia insieme al PLAY quando il brano è in pausa, fisso mentre suona.
+- **Le sezioni dei pad.** Ogni tasto di modalità cambia anche il pannello a schermo, e i LED dei pad si accendono solo per la sezione attiva:
+
+| Tasto | Sezione |
+|---|---|
+| **HOT CUE** | hot cue, con i colori del brano; **PAGE ◄ ►** per gli hot cue 1–8 e 9–16 |
+| **PAD FX** | BRAKE, SPIN, REV e i cinque schemi Beatgrid |
+| **BEAT JUMP** | beat jump |
+| **SHIFT + BEAT JUMP** (BEAT LOOP) | loop roll a otto pad |
+| **SAMPLER** | i pad del sampler del deck (si apre il pannello SAMPLER); il tasto **CUE** del sampler è il PFL |
+| **SHIFT + HOT CUE** (KEYBOARD) | batteria (**DRUMS**), otto pad per pagina con **PAGE ◄ ►** per i pad 9–16 |
+| **SHIFT + SAMPLER** (KEY SHIFT) | **sezioni** del brano (ZOLTHAR) |
+
+Le frecce PAGE si accendono quando sei su una pagina diversa dalla prima e restano accese finché non torni alla prima.
+- **Colori dei pad:** gli hot cue hanno quelli del brano; i pad di loop roll, PAD FX e drums hanno ognuno un colore diverso (acceso fisso, bianco mentre lavorano).
+- **Beat FX.** Il selettore a scatti sceglie fra gli effetti del controller: scatti 1–4 e 9–12 **Low Cut Echo**, 5 **Trans**, 6 **Enigma Jet**, 7 **Flanger**, 8 **Phaser**, 13 **Mobius TRI** (in SpinLab: echo, gater, scatter, flanger, phaser, ping-pong). Il selettore dei canali manda l'effetto ai deck **1–4**, a **MIC** (tutti i deck) o a **MASTER**; **ON/OFF** accende l'effetto e la manopola è il livello. I tre tasti **FX PART SELECT** seguono la regola descritta in [Effetti](#effetti).
+- **Stato iniziale.** All'avvio il controller manda la posizione di fader e manopole: SpinLab la applica dopo qualche secondo (fader di canale, crossfader, EQ, trim, filtro, pitch…), e si vede un avviso. Il fader del pitch fuori dallo zero dà quindi un brano che parte già a quel tempo.
+- **Alla chiusura** di SpinLab tutti i LED del controller vengono spenti.
+- **Uscita audio.** Le cuffie del controller passano dal suo driver **ASIO**, anche a 24 bit.
+
+**Display dei jog (sperimentale).** SpinLab può mostrare sui display del controller la **waveform**, la copertina (il logo di SpinLab quando il brano non ne ha), gli hot cue con il loro nome e colore, il tempo del brano e il nome dell'effetto dei Beat FX. Si accende solo avviando SpinLab con la variabile d'ambiente `SPINLAB_FLXDISP=1` (per esempio in PowerShell: `$env:SPINLAB_FLXDISP="1"` e poi si lancia SpinLab). Il titolo non viene mostrato (il controller non lo accetta). Con i display attivi **il controller passa al comando del computer**: per cambiare sezione dei pad e per i selettori del Beat FX serve che il programma risponda accendendo il LED della posizione scelta, e SpinLab lo fa da solo. Senza la variabile i display restano quelli standard Pioneer e il controller gestisce da sé la sezione FX. Chiudi VirtualDJ e rekordbox prima di avviare i display di SpinLab, e spegni e riaccendi il controller se i display non partono.
+
 ### Il pannello
 
 - **Collegati** elenca i controller trovati. **Ultimo messaggio** mostra in tempo reale quello che arriva: serve a capire cosa manda un controllo.
@@ -603,6 +633,8 @@ Scegli la porta in **Uscita LED**. Ogni assegnazione di un tasto ha due valori (
 
 **LED a colori.** Con l'opzione attiva i LED dei pad del controller prendono il colore dell'hot cue o della sezione che controllano.
 
+**Posizione dei controlli all'avvio.** I controller che mandano la posizione di fader e manopole appena si collegano (come l'FLX10) vengono letti: dopo l'avvio SpinLab applica quei valori ai controlli assoluti (fader, manopole, pitch); jog ed encoder non si toccano.
+
 ---
 
 ## Soluzione dei problemi
@@ -627,6 +659,12 @@ Leggi il messaggio sotto «Applica». Cause frequenti: un altro programma tiene 
 **Il video non si vede, va a scatti o non è a tempo.** Vedi [Video](#video), in particolare «Se qualcosa non va con il video».
 
 **Gli stem sono lenti o non partono.** Vedi **Impostazioni → STEM**: con «Solo stem preparati» prepara prima i brani (tasto destro → Crea stem). Il primo uso scarica il modello e richiede internet.
+
+**FLX10: i pad restano sulla stessa sezione, o lo schermo dell'effetto non cambia.** Succede se i display di SpinLab sono accesi ma il controller non riceve le risposte (per esempio con un altro programma DJ aperto): chiudi gli altri programmi che usano il controller, poi spegni e riaccendi il controller e riavvia SpinLab. Senza `SPINLAB_FLXDISP` il controller si comporta da solo come di fabbrica.
+
+**FLX10: i display mostrano ancora lo schermo Pioneer.** Il controller deve partire da zero: spegnilo e riaccendilo, poi avvia SpinLab con `SPINLAB_FLXDISP=1`.
+
+**I fader del controller non sono dove dovrebbero all'avvio.** SpinLab applica la loro posizione pochi secondi dopo l'avvio (se il controller la manda da solo). Muovi un fader per riallinearlo.
 
 ---
 

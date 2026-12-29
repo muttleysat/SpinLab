@@ -25,3 +25,7 @@ pub fn send(_bytes: &[u8]) {}
 pub fn send_long(_bytes: &[u8]) -> bool {
     false
 }
+
+pub fn last_cc() -> Vec<(String, u8, u8, u8)> {
+    Vec::new()
+}

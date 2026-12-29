@@ -55,12 +55,25 @@ fn blocks(deck: u8, typ: u8, data: &[u8]) -> Vec<Pkt> {
 /// Stato di un deck a riposo (modello registrato): byte 2 = stato (0 vuoto, 2 pausa, 4 play), 11..14 = posizione, cue a 31..33 e 55..57.
 const STATUS_HEX: &str = "1021020a3c81000280b40e000000000315000000007e700000000080000000000000000000000000000000002000000000000000000304140c0000";
 
-fn status_packet(deck: u8, state: u8, pos_ms: i64, cue_ms: i64) -> Pkt {
+/// stato dei deck vuoti, come lo manda l'altro programma all'avvio (nessun tempo, nessun BPM)
+const EMPTY_HEX: [&str; 4] = [
+    "1021000a3401000200000e0000000000000000000078402800000080000000000000000000000000000000000000000000800000000000000000031e000d0000",
+    "202100083401000100000d0000000000000000000078301900000080000000000000000000000000000000000000000000000000000000000000031e000d0000",
+    "302100083401000200000e0000000000000000000078402800000080000000000000000000000000000000000000000000800000000000000000031e000d0000",
+    "402100083401000100000e0000000000000000000078301900000080000000000000000000000000000000000000000000000000000000000000031e000d0000",
+];
+
+fn status_packet(deck: u8, state: u8, pos_ms: i64, cue_ms: i64, dur_ms: i64) -> Pkt {
     let mut p = [0u8; 128];
-    for (i, b) in (0..STATUS_HEX.len()).step_by(2).enumerate() {
-        p[i] = u8::from_str_radix(&STATUS_HEX[b..b + 2], 16).unwrap_or(0);
+    let hex = if state == 0 { EMPTY_HEX[(((deck >> 4) as usize).max(1) - 1).min(3)] } else { STATUS_HEX };
+    for (i, b) in (0..hex.len()).step_by(2).enumerate() {
+        p[i] = u8::from_str_radix(&hex[b..b + 2], 16).unwrap_or(0);
     }
     p[0] = deck;
+    if state == 0 {
+        return p;
+    }
+    p[15..19].copy_from_slice(&tm(dur_ms)); // durata del brano (il tempo residuo lo calcola il controller)
     p[2] = state;
     p[11..15].copy_from_slice(&tm(pos_ms));
     let c = (cue_ms as i32).to_le_bytes();
@@ -84,10 +97,8 @@ fn cover_images(dir: &std::path::Path, path: &str) -> (Vec<u8>, Vec<u8>) {
         .and_then(|b| image::load_from_memory(&b).ok())
         .map(|i| i.to_rgb8())
         .unwrap_or_else(|| {
-            image::RgbImage::from_fn(240, 240, |x, y| {
-                let d = (((x as f32 - 120.0).powi(2) + (y as f32 - 120.0).powi(2)).sqrt() / 170.0).min(1.0);
-                image::Rgb([(30.0 + 40.0 * (1.0 - d)) as u8, (40.0 + 60.0 * (1.0 - d)) as u8, (120.0 + 100.0 * (1.0 - d)) as u8])
-            })
+            // senza copertina: il logo di SpinLab con la scritta
+            image::load_from_memory(include_bytes!("../assets/flx_logo.png")).map(|i| i.to_rgb8()).unwrap_or_else(|_| image::RgbImage::new(240, 240))
         });
     let (w, h) = img.dimensions();
     let s = w.min(h);
@@ -259,19 +270,23 @@ fn write(link: &Link, p: &Pkt) -> Result<(), String> {
 }
 
 fn run(link: &Link, mixer: &Arc<Mutex<Mixer>>, lib: &Arc<Library>, dir: &std::path::Path) -> Result<(), String> {
-    // accensione: SysEx registrati all'avvio dell'altro programma
+    // accensione: i messaggi MIDI registrati all'avvio dell'altro programma (SysEx, LED, impostazioni), con gli stessi tempi
     let hb = sysex(&[0x50, 0x00]);
-    crate::midi::send_long(&sysex(&[0x03, 0x01]));
-    crate::midi::send_long(&sysex(&[0x03, 0x01]));
-    crate::midi::send_long(&hb);
-    crate::midi::send_long(&sysex(&[0x00, 0x0c, 0x00, 0x00, 0x02, 0x0e, 0x0e, 0x00, 0x00, 0x00]));
-    crate::midi::send_long(&sysex(&[0x00, 0x0b, 0x31, 0x5e, 0x48, 0x01, 0x00, 0x00]));
-    std::thread::sleep(Duration::from_millis(130));
-    let mut cfg = vec![0x00, 0x0a, 0x00, 0x28, 0x00, 0x26, 0x00, 0x18, 0x3d, 0x3a, 0x05, 0x64, 0x50, 0x2a, 0x54, 0x40, 0x14, 0x1a, 0x04, 0x69, 0x13];
-    cfg.extend_from_slice(&[0u8; 30]);
-    crate::midi::send_long(&sysex(&cfg));
-    std::thread::sleep(Duration::from_millis(120));
-    crate::midi::send_long(&sysex(&[0x00, 0x0c, 0x00, 0x00, 0x02, 0x0f, 0x01, 0x00, 0x00, 0x00]));
+    let t0 = Instant::now();
+    // prova: SPINLAB_FLXSKIP="97,98,..." salta i messaggi dell'avvio con quel primo byte (esadecimale), per capire quali servono
+    let skip: Vec<u8> = std::env::var("SPINLAB_FLXSKIP").map(|v| v.split(',').filter_map(|x| u8::from_str_radix(x.trim(), 16).ok()).collect()).unwrap_or_default();
+    for (ms, m) in crate::flxdisp_init::INIT {
+        if skip.contains(&m[0]) {
+            continue;
+        }
+        let at = Duration::from_millis(*ms as u64);
+        if t0.elapsed() < at {
+            std::thread::sleep(at - t0.elapsed());
+        }
+        if !crate::midi::send_long(m) {
+            return Err("uscita MIDI chiusa o cambiata".into());
+        }
+    }
 
     let mut loaded: Vec<Option<Loaded>> = (0..NUM_DECKS).map(|_| None).collect();
     let mut queue: Vec<VecDeque<Pkt>> = (0..NUM_DECKS).map(|_| VecDeque::new()).collect();
@@ -311,7 +326,8 @@ fn run(link: &Link, mixer: &Arc<Mutex<Mixer>>, lib: &Arc<Library>, dir: &std::pa
                 loaded[i] = Some(Loaded { key });
             }
             let state = if trk.is_none() { 0 } else if *playing { 4 } else { 2 };
-            write(link, &status_packet(id, state, (*pos * 1000.0) as i64, (*cue * 1000.0) as i64))?;
+            let dur_ms = trk.as_ref().map(|(_, d, ..)| (*d * 1000.0) as i64).unwrap_or(0);
+            write(link, &status_packet(id, state, (*pos * 1000.0) as i64, (*cue * 1000.0) as i64, dur_ms))?;
             for _ in 0..6 {
                 if let Some(p) = queue[i].pop_front() {
                     write(link, &p)?;
@@ -330,6 +346,18 @@ fn run(link: &Link, mixer: &Arc<Mutex<Mixer>>, lib: &Arc<Library>, dir: &std::pa
             std::thread::sleep(next - now);
         } else {
             next = now;
+        }
+    }
+}
+
+/// Alla chiusura di SpinLab spegne tutti i LED del DDJ-FLX10 (tasti, pad, frecce di pagina): il controller li tiene accesi finche' qualcuno non li spegne
+pub fn shutdown() {
+    if !crate::midi::out_current().contains("FLX10") {
+        return;
+    }
+    for ch in 0..16u8 {
+        for note in 0..128u8 {
+            crate::midi::send_long(&[0x90 | ch, note, 0]);
         }
     }
 }

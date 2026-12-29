@@ -3053,10 +3053,12 @@ function updatePads(ps, sync) {
 /* ============================================================ BATTERIA */
 const DKEYS = ["z", "x", "c", "v", "a", "s", "d", "f", "q", "w", "e", "r", "1", "2", "3", "4"]; // pad 0..15, in basso a sinistra il primo (come su un controller)
 const ROWC = ["#ff3b4e", "#ffb020", "#35e08a", "#18b6ff"];
+// un colore per ogni pad della batteria (le due pagine da 8: la seconda con tinte piu' chiare); lo usano anche i LED del controller
+const DRUMC = ["#ff3b30", "#ff9500", "#ffe000", "#2ee86a", "#19d3ff", "#3b6bff", "#b24dff", "#ff3dc8", "#ff6a5c", "#ffc04d", "#d4f53c", "#00d9a5", "#5ee0ff", "#7f9bff", "#d68cff", "#ff7ad9"];
 const drumState = []; let prevLearn = null;
 function buildDrums() {
   const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
-  $("#drumPads").innerHTML = order.map((k) => `<div class="dpad" data-k="${k}" style="--c:${ROWC[Math.floor(k / 4)]}"><span class="dk">${DKEYS[k].toUpperCase()}</span><span class="dn"></span><div class="dl">vuoto</div></div>`).join("");
+  $("#drumPads").innerHTML = order.map((k) => `<div class="dpad" data-k="${k}" style="--c:${DRUMC[k]}"><span class="dk">${DKEYS[k].toUpperCase()}</span><span class="dn"></span><div class="dl">vuoto</div></div>`).join("");
   $$(".dpad").forEach((p) => {
     const k = +p.dataset.k; let down = false;
     p.addEventListener("pointerdown", (e) => {

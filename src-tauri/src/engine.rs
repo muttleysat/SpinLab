@@ -314,7 +314,7 @@ pub struct Deck {
     pub keylock: bool,
     pub key_shift: i32,
     pub cue_point: f64, // sec
-    pub hot_cues: [Option<f64>; 8],
+    pub hot_cues: [Option<f64>; 16],
     pub quantize: bool,
     /// battiti da cui si adatta la griglia: quelli della rete neurale o, finche' non ha lavorato, del rilevatore DSP
     grid_src: GridSource,
@@ -411,7 +411,7 @@ impl Deck {
     pub fn new(sr: u32, xf_assign: u8) -> Self {
         Deck {
             sr, track: None, pos: 0.0, playing: false, preview: false, tempo: 0.0, tempo_ramp: None, sync: false, sync_prev_playing: false, armed: false, arm_pos: 0.0, range: 0.08,
-            keylock: true, key_shift: 0, cue_point: 0.0, hot_cues: [None; 8], quantize: true,
+            keylock: true, key_shift: 0, cue_point: 0.0, hot_cues: [None; 16], quantize: true,
             grid_src: GridSource::default(), grid: Default::default(), grid_mode: 0, grid_edited: false, grid_labels: vec![],
             volume: 0.85, xf_assign, eq: Eq3::new(sr as f32), eq_knobs: [0.5; 3], fx: Fx::new(sr as f32),
             stretch: Stretch::preset_default(2, sr), stretch_mode: false, need_preroll: true,
@@ -441,7 +441,7 @@ impl Deck {
         self.grid = Default::default();
         self.grid_edited = false;
         self.cue_point = 0.0;
-        self.hot_cues = [None; 8];
+        self.hot_cues = [None; 16];
         self.loudness = 0.0;
         self.peak = 1.0;
         self.norm_db = 0.0;
@@ -477,7 +477,7 @@ impl Deck {
         self.playing = false;
         self.preview = false;
         self.cue_point = 0.0;
-        self.hot_cues = [None; 8];
+        self.hot_cues = [None; 16];
         self.key_shift = 0;
         self.lead = 0.0;
         self.stretch_mode = false;
@@ -689,7 +689,7 @@ impl Deck {
         match best_k { Some(k) => (k + win) as f64 / sr, None => t }
     }
     pub fn hot_cue_press(&mut self, i: usize) {
-        if self.track.is_none() || i >= 8 { return; }
+        if self.track.is_none() || i >= 16 { return; }
         match self.hot_cues[i] {
             None => self.hot_cues[i] = Some(self.snap(self.pos_sec())),
             Some(t) => {
@@ -919,7 +919,7 @@ impl Deck {
     }
 
     pub fn hot_cue_clear(&mut self, i: usize) {
-        if i < 8 { self.hot_cues[i] = None; }
+        if i < 16 { self.hot_cues[i] = None; }
     }
 
     /// Allinea tempo e fase al deck master
@@ -2513,7 +2513,7 @@ pub struct DeckState {
     pub key_now_name: Option<String>,
     pub key_shift: i32,
     pub cue: f64,
-    pub hot_cues: [Option<f64>; 8],
+    pub hot_cues: [Option<f64>; 16],
     pub quantize: bool,
     pub level: f32,
     /// picco sinistro e destro del canale (dopo il fader)

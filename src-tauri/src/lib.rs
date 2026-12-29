@@ -10,6 +10,8 @@ mod engine;
 mod fx;
 #[cfg(not(target_os = "android"))]
 mod flxdisp;
+#[cfg(not(target_os = "android"))]
+mod flxdisp_init;
 mod gridfit;
 mod lame;
 mod library;
@@ -421,7 +423,7 @@ async fn load_track(
         let g = d.grid_info().unwrap();
         // hot cue salvati per questo brano
         for c in &cues {
-            if (c.slot as usize) < 8 {
+            if (c.slot as usize) < 16 {
                 d.hot_cues[c.slot as usize] = Some(c.t);
             }
         }
@@ -990,6 +992,24 @@ fn midi_out_info() -> MidiOutInfo {
 #[tauri::command]
 fn midi_out_select(name: String) -> Result<(), String> {
     midi::out_select(&name)
+}
+
+/// Ultimo valore noto di manopole e fader dei controller: l'interfaccia lo applica all'avvio per partire dalle posizioni reali.
+#[tauri::command]
+fn midi_state() -> Vec<(String, u8, u8, u8)> {
+    midi::last_cc()
+}
+
+/// true se il modulo dei display FLX10 e' acceso (SPINLAB_FLXDISP): il controller e' comandato dal computer
+#[tauri::command]
+fn flxdisp_active() -> bool {
+    std::env::var("SPINLAB_FLXDISP").is_ok()
+}
+
+/// SysEx (o altri messaggi lunghi) verso l'uscita MIDI aperta
+#[tauri::command]
+fn midi_send_long(bytes: Vec<u8>) {
+    midi::send_long(&bytes);
 }
 
 #[tauri::command]
@@ -2551,11 +2571,20 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
-            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, deck_part, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel, inst_editor_open, inst_editor_allow, inst_editor_close, inst_editor_is_open, inst_midi, inst_sync, inst_scan, inst_cached, inst_load, inst_unload, inst_note, inst_panic, inst_vol,
+            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, deck_part, flxdisp_active, midi_state, midi_send_long, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel, inst_editor_open, inst_editor_allow, inst_editor_close, inst_editor_is_open, inst_midi, inst_sync, inst_scan, inst_cached, inst_load, inst_unload, inst_note, inst_panic, inst_vol,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
-        .run(tauri::generate_context!())
-        .expect("errore avvio SpinLab");
+        .build(tauri::generate_context!())
+        .expect("errore avvio SpinLab")
+        .run(|_app, event| {
+            // all'uscita i LED del controller restano come sono: li spegniamo noi
+            #[cfg(not(target_os = "android"))]
+            if let tauri::RunEvent::Exit = event {
+                flxdisp::shutdown();
+            }
+            #[cfg(target_os = "android")]
+            let _ = event;
+        });
 }
 
 #[cfg(test)]

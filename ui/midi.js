@@ -8,7 +8,7 @@ const MM = {
   out: undefined,        // porta di uscita per i LED ("" = nessuna, undefined = da scegliere)
   jogTicks: 800,         // messaggi del jog per un giro completo del piatto
   shift: false, learn: null, pend: null, last: null, seq: 0, lt: 0, ign: new Set(), ignWait: false, fxDecks: new Set([0]), fxSel: 0, fxHeld: new Map(), fxT: 0, rec: null, cal: null, ls: new Map(), sent: new Map(),
-  padMode: ["hc", "hc", "hc", "hc"], layer: ["hc", "hc", "hc", "hc"], learnLy: null, // livello dei pad di ogni deck (i tasti Hot cue / Loop / Roll / Bank del controller)
+  padMode: ["hc", "hc", "hc", "hc"], hcPage: [0, 0, 0, 0], drumPage: 0, layer: ["hc", "hc", "hc", "hc"], learnLy: null, // livello dei pad di ogni deck (i tasti Hot cue / Loop / Roll / Bank del controller)
   idx: new Map(), down: new Map(), msb: new Map(), lsb: new Map(), raw: new Map(),
 };
 
@@ -68,11 +68,16 @@ function buildActions() {
     act(id("load"), G, "Carica il brano selezionato", "btn", (dn) => dn && D().r("load").onclick());
     act(id("eject"), G, "Svuota il deck", "btn", (dn) => dn && D().eject.onclick());
     act(id("target"), G, "Usa questo deck per FX e stem", "btn", (dn) => dn && setTarget(i));
+    // hot cue: 2 pagine da 8 (i tasti PAGE cambiano pagina); con la sezione Zolthar attiva gli stessi pad saltano alle sezioni del brano
+    const hcSlot = (k) => k + (MM.hcPage[i] || 0) * 8;
     for (let k = 0; k < 8; k++) act(id("hot" + (k + 1)), G, `Hot cue ${k + 1}`, "btn",
-      // con la sezione Zolthar attiva gli stessi pad saltano alle sezioni del brano (su alcuni controller le due modalita' mandano le stesse note)
-      (dn) => (d().mode === "sec" ? dn && d().secJump(k) : dn && dc(i, "hotcue", k)),
-      () => (d().mode === "sec" ? !!d().phrases?.[(d().secPage || 0) * 8 + k] : S().hot_cues?.[k] != null),
-      () => { if (d().mode !== "sec") return cueCol(decks[i], k); const p = d().phrases?.[(d().secPage || 0) * 8 + k]; return p ? phraseCol(p) : null; });
+      (dn) => (d().mode === "sec" ? dn && d().secJump(k) : dn && dc(i, "hotcue", hcSlot(k))),
+      () => (d().mode === "sec" ? !!d().phrases?.[(d().secPage || 0) * 8 + k] : S().hot_cues?.[hcSlot(k)] != null),
+      () => { if (d().mode !== "sec") return cueCol(decks[i], hcSlot(k)); const p = d().phrases?.[(d().secPage || 0) * 8 + k]; return p ? phraseCol(p) : null; });
+    // tasti PAGE degli hot cue: le frecce restano accese finche' non si torna alla prima pagina
+    const hcPage = (dlt) => { const np = Math.max(0, Math.min(1, (MM.hcPage[i] || 0) + dlt)); if (np === (MM.hcPage[i] || 0)) return; MM.hcPage[i] = np; toast(`Deck ${i + 1}: hot cue ${np * 8 + 1}-${np * 8 + 8}`); };
+    act(id("hcpg+"), G, "Hot cue: pagina successiva (1-8 / 9-16)", "btn", (dn) => dn && hcPage(1), () => MM.padMode[i] === "hc" && !!MM.hcPage[i]);
+    act(id("hcpg-"), G, "Hot cue: pagina precedente (1-8 / 9-16)", "btn", (dn) => dn && hcPage(-1), () => MM.padMode[i] === "hc" && !!MM.hcPage[i]);
     // sezioni del brano (intro, verse, chorus...): ogni pad salta all'inizio della sua sezione e il LED prende il colore della barra
     for (let k = 0; k < 8; k++) act(id("sec" + (k + 1)), G, `Sezione ${k + 1} del brano (salta all'inizio, il LED ha il colore della sezione)`, "btn", (dn) => dn && d().secJump(k), () => !!d().phrases?.[(d().secPage || 0) * 8 + k], () => { const p = d().phrases?.[(d().secPage || 0) * 8 + k]; return p ? phraseCol(p) : null; });
     act(id("secnext"), G, "Sezione successiva del brano", "btn", (dn) => dn && d().secStep(1));
@@ -96,7 +101,7 @@ function buildActions() {
     act(id("jumpb"), G, "Beat jump indietro", "btn", (dn) => dn && dc(i, "beatjump", -d().jumpSize));
     act(id("jumpf"), G, "Beat jump avanti", "btn", (dn) => dn && dc(i, "beatjump", d().jumpSize));
     // Beatgrid (slicer): 5 pattern, ripremere lo stesso lo spegne
-    [["Shuffle", 5], ["Stutter", 1], ["Stutter lungo", 2], ["Ping-pong", 3], ["Taglio", 4]].forEach(([n, p], k) => act(id("grid" + (k + 1)), G, `Beatgrid: ${n}`, "btn", (dn) => dn && dc(i, "grid", S().grid === p ? -1 : p), () => S().grid === p));
+    [["Shuffle", 5], ["Stutter", 1], ["Stutter lungo", 2], ["Ping-pong", 3], ["Taglio", 4]].forEach(([n, p], k) => act(id("grid" + (k + 1)), G, `Beatgrid: ${n}`, "btn", (dn) => dn && dc(i, "grid", S().grid === p ? -1 : p), () => !!S().loaded, () => fxCol(k + 3, S().grid === p)));
     // sampler: gli 8 pad del banco di questo deck (clic: parte, altro clic: si ferma); luce celeste se il pad e' carico, bianca mentre suona
     for (let k = 0; k < 8; k++) act(id("smp" + (k + 1)), G, `Sampler: pad ${k + 1} del deck`, "btn", (dn) => {
       if (!dn) return;
@@ -106,9 +111,20 @@ function buildActions() {
     }, () => !!padState[i * PADS_PER_DECK + k]?.loaded, () => (padState[i * PADS_PER_DECK + k]?.playing || padState[i * PADS_PER_DECK + k]?.armed ? "#ffffff" : "#19d3ff"));
     // sezione dei pad di SpinLab (i tasti di modalita' del controller la cambiano insieme ai pad)
     for (const [m, n] of [["hc0", "Hot cue"], ["brake", "Pad FX (freno, reverse, beatgrid)"], ["jump", "Beat jump"], ["roll", "Loop roll"], ["sec", "Zolthar (sezioni)"]])
-      act(id("mode." + m), G, `Sezione dei pad: ${n}`, "btn", (dn) => { if (!dn) return; if (!D().setMode) return toast("Sezione pad: deck non pronto"); MM.padMode[i] = FLX_PADMODE[m] || "hc"; D().setMode(m); toast(`Deck ${i + 1}: ${n}`); }, () => d().mode === m);
+      act(id("mode." + m), G, `Sezione dei pad: ${n}`, "btn", (dn) => { if (!dn) return; if (!D().setMode) return toast("Sezione pad: deck non pronto"); MM.padMode[i] = FLX_PADMODE[m] || "hc"; flxModeLed(i, FLX_MODE_NOTE[m]); D().setMode(m); toast(`Deck ${i + 1}: ${n}`); }, () => d().mode === m);
     // SAMPLER: mostra il pannello del sampler (in basso a destra) con il banco di pad di questo deck
-    act(id("mode.smp"), G, "Sezione dei pad: Sampler (mostra il pannello del sampler di questo deck)", "btn", (dn) => { if (!dn) return; MM.padMode[i] = "smp"; setTarget(i); setPanel("sampler"); toast(`Deck ${i + 1}: Sampler`); }, () => $("#pn-sampler")?.classList.contains("on") && target === i);
+    act(id("mode.smp"), G, "Sezione dei pad: Sampler (mostra il pannello del sampler di questo deck)", "btn", (dn) => { if (!dn) return; MM.padMode[i] = "smp"; flxModeLed(i, 34); setTarget(i); setPanel("sampler"); toast(`Deck ${i + 1}: Sampler`); }, () => $("#pn-sampler")?.classList.contains("on") && target === i);
+    // DRUMS: la batteria di SpinLab sui pad (16 suoni in 2 pagine da 8; i tasti PAGE cambiano pagina). Il pad suona finche' e' premuto (gate) come sui pad del programma
+    act(id("mode.drums"), G, "Sezione dei pad: Drums (mostra la batteria)", "btn", (dn) => { if (!dn) return; MM.padMode[i] = "drum"; flxModeLed(i, 105); setPanel("drums"); toast(`Deck ${i + 1}: Drums, pagina ${(MM.drumPage || 0) + 1}`); }, () => $("#pn-drums")?.classList.contains("on"));
+    for (let k = 0; k < 8; k++) act(id("drum" + (k + 1)), G, `Drums: pad ${k + 1} della pagina corrente`, "btn", (dn) => {
+      const g = (MM.drumPage || 0) * 8 + k;
+      if (dn) { selectDrum(g); if (!drumState[g]?.loaded) return toast(`Drum ${g + 1} vuoto: trascina un campione sul pad`); inv("drum_cmd", { pad: g, cmd: "trigger", a: 0.95 }); }
+      else inv("drum_cmd", { pad: g, cmd: "release", a: 0 });
+    }, () => !!drumState[(MM.drumPage || 0) * 8 + k]?.loaded, () => (drumState[(MM.drumPage || 0) * 8 + k]?.playing ? "#ffffff" : DRUMC[(MM.drumPage || 0) * 8 + k]));
+    // pagine dei pad Drums (2 da 8): i tasti PAGE si accendono quando c'e' una pagina da raggiungere in quella direzione
+    const drumPage = (dlt) => { const np = Math.max(0, Math.min(1, (MM.drumPage || 0) + dlt)); if (np === (MM.drumPage || 0)) return; MM.drumPage = np; selectDrum(np * 8); toast(`Drums: pagina ${np + 1} (pad ${np * 8 + 1}-${np * 8 + 8})`); };
+    act(id("drumpg+"), G, "Drums: pagina successiva", "btn", (dn) => dn && drumPage(1), () => MM.padMode[i] === "drum" && !!MM.drumPage);
+    act(id("drumpg-"), G, "Drums: pagina precedente", "btn", (dn) => dn && drumPage(-1), () => MM.padMode[i] === "drum" && !!MM.drumPage);
     // loop roll (regola generale, come sui Pioneer): il primo pad avvia il loop e lo tiene; gli altri pad lo accorciano o allungano; ripremere il pad attivo lo spegne
     for (let k = 0; k < 8; k++) act(id("roll" + (k + 1)), G, `Loop roll ${k + 1}`, "btn", (dn) => {
       if (!dn) return;
@@ -122,9 +138,9 @@ function buildActions() {
     act(id("rollup"), G, "Roll: lunghezza più lunga", "btn", (dn) => dn && rollStep(1));
     act(id("rolldn"), G, "Roll: lunghezza più corta", "btn", (dn) => dn && rollStep(-1));
     act(id("rollsize"), G, "Roll: lunghezza (encoder)", "rel", (n) => rollStep(n > 0 ? 1 : -1));
-    act(id("brake"), G, "Freno (tieni premuto)", "btn", (dn) => (dn ? dc(i, "brake_on", d().brakeT) : dc(i, "motion_off")), () => S().motion === 1);
-    act(id("spin"), G, "Spinback", "btn", (dn) => dn && dc(i, "spin_on", d().brakeT), () => S().motion === 2);
-    act(id("rev"), G, "Reverse (tieni premuto)", "btn", (dn) => (dn ? dc(i, "reverse_on") : dc(i, "motion_off")), () => S().motion === 3);
+    act(id("brake"), G, "Freno (tieni premuto)", "btn", (dn) => (dn ? dc(i, "brake_on", d().brakeT) : dc(i, "motion_off")), () => !!S().loaded, () => fxCol(0, S().motion === 1));
+    act(id("spin"), G, "Spinback", "btn", (dn) => dn && dc(i, "spin_on", d().brakeT), () => !!S().loaded, () => fxCol(1, S().motion === 2));
+    act(id("rev"), G, "Reverse (tieni premuto)", "btn", (dn) => (dn ? dc(i, "reverse_on") : dc(i, "motion_off")), () => !!S().loaded, () => fxCol(2, S().motion === 3));
     act(id("slip"), G, "Slip", "btn", (dn) => dn && dc(i, "slip", S().slip ? 0 : 1), () => S().slip);
     act(id("quant"), G, "Quantize", "btn", (dn) => dn && dc(i, "quantize", S().quantize ? 0 : 1), () => S().quantize);
     act(id("keylock"), G, "Key lock", "btn", (dn) => dn && dc(i, "keylock", S().keylock ? 0 : 1), () => S().keylock);
@@ -218,12 +234,16 @@ function buildActions() {
     }
   };
   setInterval(() => { if (MM.fxPart) fxPartApply(); }, 1500);
-  [["Voce", 8], ["Strumenti", 6], ["Batteria", 1]].forEach(([nm, bits]) => act(`fx.part.${bits}`, FG, `FX PART SELECT: ${nm}`, "btn", (dn) => {
+  // regola: i tre tasti sono tutti accesi = l'effetto va su tutto il brano; spegnendone uno l'effetto va solo sulle parti rimaste accese (voce spenta: strumenti + batteria)
+  MM.fxPartOff = 0;
+  [["Voce", 8], ["Strumenti", 6], ["Batteria", 1]].forEach(([nm, bits]) => act(`fx.part.${bits}`, FG, `FX PART SELECT: ${nm} (acceso = riceve l'effetto, spento = escluso)`, "btn", (dn) => {
     if (!dn) return;
-    MM.fxPart = (MM.fxPart & bits) === bits ? MM.fxPart & ~bits : MM.fxPart | bits;
+    MM.fxPartOff ^= bits;
+    const inc = 15 & ~MM.fxPartOff;
+    MM.fxPart = inc === 15 || inc === 0 ? 0 : inc; // tutto acceso (o tutto spento): effetto sul brano intero
     fxPartApply();
-    toast(MM.fxPart ? `Effetto solo su: ${[["Voce", 8], ["Strumenti", 6], ["Batteria", 1]].filter(([, b]) => (MM.fxPart & b) === b).map(([n]) => n).join(" + ")}` : "Effetto su tutto il brano");
-  }, () => (MM.fxPart & bits) === bits));
+    toast(MM.fxPart ? `Effetto su: ${[["Voce", 8], ["Strumenti", 6], ["Batteria", 1]].filter(([, b]) => (inc & b) === b).map(([n]) => n).join(" + ")}` : "Effetto su tutto il brano");
+  }, () => (MM.fxPartOff & bits) === 0));
   // scelta diretta dell'effetto (selettore a scatti del controller: ogni posizione manda un tasto diverso)
   [["echo", "Low Cut Echo"], ["gater", "Trans"], ["scatter", "Enigma Jet"], ["flanger", "Flanger"], ["phaser", "Phaser"], ["pingpong", "Mobius"], ["reverb", "Reverb"], ["crush", "Crush"], ["noise", "Noise"]].forEach(([k, nm]) => act(`fx.kind.${k}`, FG, `Effetto: ${nm}`, "btn", (dn) => {
     if (!dn) return;
@@ -307,7 +327,7 @@ function buildActions() {
   act("cuemix", G, "Cue mix", "abs", (v) => $("#cueMix")._apply(v));
   act("sampcue", G, "Sampler: preascolto in cuffia (CUE del sampler)", "btn", (dn) => dn && $("#padCue").click(), () => !!window.__padPfl);
   act("phones", G, "Volume cuffie", "abs", (v) => $("#hpVol")._apply(v));
-  act("sampvol", G, "Volume campionatore", "abs", (v) => { const e = $("#samplerVol"); e.value = v * 1.5; e.dispatchEvent(new Event("input")); });
+  act("sampvol", G, "Volume campionatore (con la scheda Drums aperta comanda il volume della batteria)", "abs", (v) => { const e = $("#pn-drums")?.classList.contains("on") ? $("#drumVol") : $("#samplerVol"); e.value = v * 1.5; e.dispatchEvent(new Event("input")); });
   act("drumvol", G, "Volume batteria", "abs", (v) => { const e = $("#drumVol"); e.value = v * 1.5; e.dispatchEvent(new Event("input")); });
   act("browse", G, "Sfoglia la libreria (encoder)", "rel", (n) => libSteps(n, 1));
   act("browseup", G, "Libreria: brano precedente", "btn", (dn) => dn && libMove(-1));
@@ -383,6 +403,13 @@ function applyMsg(b, hi, d1, d2) {
 function midiIn(port, st, d1, d2) {
   const hi = st & 0xF0;
   if (!KINDS[hi]) return;
+  // DDJ-FLX10 comandato dal computer: i selettori a scatti dei beat FX (effetto 32-45, canale 16-22) cambiano posizione solo se il programma accende il LED della nota scelta e spegne le altre
+  if (MM.flxDisp && hi === 0x90 && (st & 15) === 4 && d2 > 0 && MM.profile === "pioneer-ddj-flx10") {
+    const [lo, hiN] = d1 >= 32 && d1 <= 45 ? [32, 45] : d1 >= 16 && d1 <= 22 ? [16, 22] : [0, -1];
+    for (let n = lo; n <= hiN; n++) inv("midi_send", { bytes: [0x94, n, n === d1 ? 127 : 0] }).catch(() => {});
+    // e lo schermo dell'effetto: i posti 1-4 e 9-12 del selettore sono tutti Low Cut Echo (come mostra il controller)
+    if (lo === 32) for (const h of FLX_FXSCREEN[d1] || FLX_FXSCREEN[32]) inv("midi_send_long", { bytes: h.match(/../g).map((x) => parseInt(x, 16)) }).catch(() => {});
+  }
   const key = keyOf(st, d1);
   MM.last = { port, st, d1, d2, t: performance.now() };
   // sensori di tocco (l'encoder che si sfiora prima di cliccare...): si possono escludere del tutto, cosi' non finiscono nel learn ne' comandano nulla
@@ -522,7 +549,7 @@ function describeMsg(m) {
 /* ---------------------------------------------------------------- salvataggio */
 let saveT = 0;
 function mapJson() {
-  return JSON.stringify({ v: 1, profile: MM.profile || "", rev: MM.rev || 0, out: MM.out ?? null, ledColor: !!MM.ledColor, jogTicks: MM.jogTicks, ignore: [...MM.ign], bindings: MM.bindings.map(({ a, k, m, sh, ly, port, ledOn, ledOff }) => ({ a, k, m, sh, ly: ly || "", port, ledOn, ledOff })) }, null, 1);
+  return JSON.stringify({ v: 1, profile: MM.profile || "", rev: MM.rev || 0, out: MM.out ?? null, ledColor: !!MM.ledColor, jogTicks: MM.jogTicks, ignore: [...MM.ign], bindings: MM.bindings.map(({ a, k, m, sh, ly, port, ledOn, ledOff, led }) => ({ a, k, m, sh, ly: ly || "", port, ledOn, ledOff, ...(led === false ? { led } : {}) })) }, null, 1);
 }
 function saveMap() { clearTimeout(saveT); saveT = setTimeout(() => inv("midi_map_set", { json: mapJson() }).catch(() => {}), 300); }
 function loadMapText(t) {
@@ -598,6 +625,18 @@ function ledTick() {
     if (also && m) inv("midi_send", { bytes: [m[0], also, m[2]] }).catch(() => {});
   }
 }
+// colori dei pad FX (sempre accesi, bianco quando l'effetto e' attivo): freno, spinback, reverse, shuffle, stutter, stutter lungo, ping-pong, gate
+const FXPAD_COL = ["#ff3b30", "#ff9500", "#ffe000", "#2ee86a", "#19d3ff", "#3b6bff", "#b24dff", "#ff3dc8"];
+function fxCol(k, on) { return on ? "#ffffff" : FXPAD_COL[k]; }
+// con i display attivi il controller e' comandato dal computer (come con VirtualDJ): la sezione dei pad cambia solo se il programma accende il LED del tasto di modalita' (e spegne gli altri)
+const FLX_MODE_NOTE = { hc0: 27, brake: 30, jump: 32, roll: 109, sec: 111 };
+function flxModeLed(i, note) {
+  if (!MM.flxDisp || MM.profile !== "pioneer-ddj-flx10") return;
+  for (const n of [27, 30, 32, 34, 105, 107, 109, 111]) inv("midi_send", { bytes: [0x90 | i, n, n === note ? 127 : 0] }).catch(() => {});
+}
+inv("flxdisp_active").then((v) => { MM.flxDisp = !!v; }).catch(() => {});
+// schermo dell'FX del DDJ-FLX10 (SysEx registrati da VirtualDJ): un blocco per ogni effetto del selettore, nell'ordine d'invio
+const FLX_FXSCREEN = {"37":["f00040050000040100000a002800260006552205000000000000000000000000000000000000000000000000000000000000000000f7"],"38":["f00040050000040100000b340000000000f7","f00040050000040100000a00280026000a394a74285320201415220500000000000000000000000000000000000000000000000000f7"],"39":["f00040050000040100000b380000000000f7","f00040050000040100000a00280026000c310a64695122520000000000000000000000000000000000000000000000000000000000f7"],"40":["f00040050000040100000a002800260020210a342a1129000000000000000000000000000000000000000000000000000000000000f7"],"45":["f00040050000040100000a00280026001a3d12142955292028494a0400000000000000000000000000000000000000000000000000f7","f00040050000040100000b320000000000f7"],"32":["f00040050000040100000b315e48010000f7","f00040050000040100000a0028002600183d3a0564502a5440141a0469130000000000000000000000000000000000000000000000f7"]};
 const FLX_PADMODE = { hc0: "hc", brake: "fx", jump: "jump", roll: "roll", sec: "sec" };
 function flxPadModeOf(a) {
   if (/^d\d\.hot\d$/.test(a)) return "hc";
@@ -606,6 +645,7 @@ function flxPadModeOf(a) {
   if (/^d\d\.(brake|spin|rev|grid\d)$/.test(a)) return "fx";
   if (/^d\d\.smp\d$/.test(a)) return "smp";
   if (/^d\d\.sec\d$/.test(a)) return "sec";
+  if (/^d\d\.drum\d$/.test(a)) return "drum";
   return null;
 }
 const FLX_SHIFT_LED = { 11: 71, 12: 72, 88: 92 }; // play, cue, sync -> le stesse con SHIFT
@@ -758,6 +798,19 @@ function recReport() {
 buildActions();
 bindMidiPane();
 T.event.listen("midi-in", (e) => { for (const [port, st, d1, d2] of e.payload) midiIn(port, st, d1, d2); });
+// all'avvio il controller manda la posizione di fader e manopole prima che l'interfaccia sia pronta: la si applica appena la mappatura e' caricata
+function midiSync() {
+  inv("midi_state").then((l) => {
+    let n = 0;
+    for (const [port, st, d1, d2] of l) {
+      const c = MM.idx.get(keyOf(st, d1));
+      if (!c || !c.some((b) => b.m === "abs" || b.m === "abs14" || b.m === "abs14i")) continue;
+      midiIn(port, st, d1, d2); n++;
+    }
+    if (n) toast(`Controller: ${n} controlli allineati alla posizione dei fader e delle manopole`);
+  }).catch(() => {});
+}
+setTimeout(midiSync, 5000);
 inv("midi_map_get").then((t) => {
   if (t) { try { loadMapText(t); } catch (e) { /* mappatura illeggibile: si riparte vuoti */ } }
   if (MM.out) inv("midi_out_select", { name: MM.out }).catch(() => {});

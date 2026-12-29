@@ -2,8 +2,30 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
-## 0.5.0 — in development
+## 0.5.0 — 29 December 2026
 
+### Pioneer DDJ-FLX10
+- **Full mapping** of the FLX10: jog and scratch, pitch fader (14 bit), EQ, **trim**, filter, channel faders, crossfader, stems (voice, instrumental, drums), cue/play with blinking LEDs like VirtualDJ, and **every pad section**: hot cue (with the track's colours), PAD FX, beat jump, loop roll, sampler, **drums** (SHIFT + hot cue) and **sections** (SHIFT + sampler). Pressing a mode button also switches the matching panel on screen; the LEDs are sent only for the active section.
+- **Jog displays** (experimental, started with `SPINLAB_FLXDISP=1`): waveform, cover (the SpinLab logo when a track has none), hot cues and times shown on the controller; the mode buttons, the PAGE arrows and the Beat FX selector (effect name on the screen) answer like VirtualDJ. The controller's faders and knobs are read at start-up and all LEDs are turned off when SpinLab quits.
+- **24-bit ASIO** output (the headphones of the controller work through its ASIO driver).
+- **Beat FX**: the selector steps are the controller's effects (Low Cut Echo, Trans, Enigma Jet, Flanger, Phaser, Mobius TRI); channel select 1-4, MIC and MASTER; ON/OFF and level. **FX PART SELECT**: all three buttons lit = effect on the whole track; turning one off excludes that part (needs the stems).
+
+### Pads and effects
+- **PAD FX** (renamed from brake/reverse): brake, spinback, reverse and the **Beatgrid** slicer of VirtualDJ in five patterns (shuffle, stutter, long stutter, ping-pong, gate).
+- **Loop roll with eight pads** (from 1/8 beat up to 16), latching like on Pioneer: the first pad starts the loop, the others shorten or lengthen it, pressing the active pad stops it. The song stops while rolling and the roll never slips.
+- **Hot cues: 16 per track** in two pages (the controller PAGE buttons; arrows stay lit off the first page), with bright automatic colours when you create several.
+- **Drums pads on the controller** with two pages of eight and a different colour for every pad; the sampler volume knob sets the drums volume while the DRUMS tab is open.
+- **Sampler PFL**: CUE button on the sampler to listen to the pads in the headphones.
+- **Trim** knob on all four channels (−12…+12 dB), mapped on the controllers of the library (from the Mixxx «pregain»).
+- **Tempo reset** brings the pitch back to zero gradually.
+
+### Sound and controllers
+- **Auto gain** on by default and louder (−9 LUFS reference); the crossfader is no longer 3 dB lower at the centre.
+- Fixed the **EQ highs** on 26 imported controller profiles (the action name was wrong and was silently dropped).
+- Notes of DJ controllers no longer play the drum pads by accident.
+- The controller's faders and knobs are applied at start-up (SpinLab used to start with every fader up).
+
+### Live and library
 - **Publish on Mixcloud** (STORICO tab): uploads the recorded set (MP3/M4A, up to 4 GB) with the night's tracklist (editable), title, description, up to 5 tags, cover and a private option. Uses a personal «Read and write» API token created at mixcloud.com/developers; progress bar and cancel.
 - **AUTOMIX on four decks**: with the 2|4 selector on 4, it uses all decks, preparing the next track on a stopped deck on the opposite crossfader side (it also reads the real A/B/T assignment).
 - Ultrawide: the drum pads are no longer cut off.

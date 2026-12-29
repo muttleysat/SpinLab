@@ -41,6 +41,13 @@ fn midi_log_text(t: &str) {
     }
 }
 
+static LAST_CC: Mutex<Vec<(Arc<str>, u8, u8, u8)>> = Mutex::new(Vec::new());
+
+/// Stato attuale dei controlli dei controller (porta, stato, controllo, valore), nell'ordine in cui sono arrivati.
+pub fn last_cc() -> Vec<(String, u8, u8, u8)> {
+    LAST_CC.lock().iter().map(|(p, s, d, v)| (p.to_string(), *s, *d, *v)).collect()
+}
+
 fn handle(m: &Arc<Mutex<Mixer>>, tx: &mpsc::Sender<Ev>, port: &Arc<str>, msg: &[u8]) {
     // orologio, active sensing, sysex: non servono
     if msg.len() < 2 || msg[0] >= 0xF0 {
@@ -54,16 +61,32 @@ fn handle(m: &Arc<Mutex<Mixer>>, tx: &mpsc::Sender<Ev>, port: &Arc<str>, msg: &[
     }
     let (status, d1, d2) = (msg[0], msg[1], msg.get(2).copied().unwrap_or(0));
     let _ = tx.send((port.clone(), status, d1, d2));
+    // ultimo valore di ogni manopola/fader (control change): il controller manda il suo stato appena si collega, quando l'interfaccia non e' ancora pronta
+    if status & 0xF0 == 0xB0 {
+        let mut g = LAST_CC.lock();
+        match g.iter_mut().find(|e| e.1 == status && e.2 == d1 && *e.0 == **port) {
+            Some(e) => e.3 = d2,
+            None => g.push((port.clone(), status, d1, d2)),
+        }
+    }
     midi_log(port, status, d1, d2);
     // una tastiera scelta per lo strumento VST3 suona lo strumento (e non i pad della batteria)
     if crate::vsthost::route_midi(m, port, msg) {
         return;
     }
+    // i controller DJ (DDJ-...) hanno i loro pad mappati dall'interfaccia: le loro note non devono suonare per caso i pad della batteria (note 36-51);
+    // solo l'apprendimento MIDI della batteria le accetta
+    let dj = port.contains("DDJ");
     match status & 0xF0 {
-        0x90 if d2 > 0 => m.lock().midi_note_on(d1, d2),
-        0x80 | 0x90 => m.lock().midi_note_off(d1),
-        0xA0 => m.lock().midi_aftertouch(Some(d1), d2),
-        0xD0 => m.lock().midi_aftertouch(None, d1),
+        0x90 if d2 > 0 => {
+            let mut g = m.lock();
+            if !dj || g.learn.is_some() {
+                g.midi_note_on(d1, d2);
+            }
+        }
+        0x80 | 0x90 if !dj => m.lock().midi_note_off(d1),
+        0xA0 if !dj => m.lock().midi_aftertouch(Some(d1), d2),
+        0xD0 if !dj => m.lock().midi_aftertouch(None, d1),
         _ => {}
     }
 }
