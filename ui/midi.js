@@ -330,6 +330,7 @@ function buildActions() {
   act("sampvol", G, "Volume campionatore (con la scheda Drums aperta comanda il volume della batteria)", "abs", (v) => { const e = $("#pn-drums")?.classList.contains("on") ? $("#drumVol") : $("#samplerVol"); e.value = v * 1.5; e.dispatchEvent(new Event("input")); });
   act("drumvol", G, "Volume batteria", "abs", (v) => { const e = $("#drumVol"); e.value = v * 1.5; e.dispatchEvent(new Event("input")); });
   act("browse", G, "Sfoglia la libreria (encoder)", "rel", (n) => libSteps(n, 1));
+  act("browseload", G, "Libreria: carica il brano scelto sul primo deck vuoto (premi l'encoder)", "btn", (dn) => { if (!dn) return; let t = 0; for (let i = 0; i < activeDecks; i++) if (!decks[i].dur) { t = i; break; } DK[t].r("load").onclick(); });
   act("browseup", G, "Libreria: brano precedente", "btn", (dn) => dn && libMove(-1));
   act("browsedn", G, "Libreria: brano successivo", "btn", (dn) => dn && libMove(1));
 }

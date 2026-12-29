@@ -4,6 +4,7 @@
    Le frasi mancanti si trovano con:  python tools/i18n_extract.py */
 window.SL_I18N_EN = {
   exact: {
+    "Libreria: carica il brano scelto sul primo deck vuoto (premi l'encoder)": "Library: load the selected track on the first empty deck (push the encoder)",
     "Mappatura copiata negli appunti": "Mapping copied to the clipboard",
     // FLX10, pad e controller (0.5.0)
     "TRIM: guadagno del canale (da -12 a +12 dB) · doppio clic per azzerare": "TRIM: channel gain (−12 to +12 dB) · double click to reset",

@@ -5,6 +5,9 @@ function toast(msg) {
   if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
   t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), 9000);
 }
+const logErr = (m) => { try { window.__TAURI__.core.invoke("log_js_error", { msg: String(m) }); } catch (_) {} };
+window.addEventListener("error", (e) => logErr(`${e.message} @${(e.filename || "").split("/").pop()}:${e.lineno}`));
+window.addEventListener("unhandledrejection", (e) => logErr("promise: " + (e.reason?.stack || e.reason?.message || e.reason)));
 window.addEventListener("error", (e) => toast("Errore: " + e.message + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")"));
 window.addEventListener("unhandledrejection", (e) => toast("Errore: " + (e.reason?.message || e.reason)));
 const T = window.__TAURI__;

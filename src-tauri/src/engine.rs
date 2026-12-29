@@ -2712,6 +2712,59 @@ mod tests {
         all
     }
 
+    /// Prova di stress: comandi casuali (anche estremi) su un deck che suona; l'audio deve restare finito e limitato, senza panic.
+    #[test]
+    fn deck_fuzz_commands_stay_finite() {
+        let sr = 44100;
+        let mut seed = 0x9E3779B97F4A7C15u64;
+        let mut rnd = move || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        for round in 0..6 {
+            let mut d = Deck::new(sr, 0);
+            if round != 0 { d.load(sine_track(sr, if round == 1 { 0.05 } else { 20.0 }, 220.0)); }
+            d.playing = true;
+            let mut b = vec![0f32; 1024];
+            for _ in 0..1500 {
+                let r = rnd();
+                let f = ((r >> 8) % 2001) as f64 / 1000.0 - 1.0; // -1..1
+                match r % 30 {
+                    0 => d.play_toggle(),
+                    1 => d.cue_press(),
+                    2 => d.cue_release(),
+                    3 => d.hot_cue_press(((r >> 5) % 16) as usize),
+                    4 => d.hot_cue_clear(((r >> 5) % 16) as usize),
+                    5 => d.loop_toggle(),
+                    6 => d.loop_auto(),
+                    7 => d.loop_in_here(),
+                    8 => d.loop_out_here(),
+                    9 => d.loop_size([0.03125, 0.5, 1.0, 8.0, 512.0, 0.0][((r >> 9) % 6) as usize]),
+                    10 => d.loop_step(r & 256 != 0),
+                    11 => d.beatjump(f * 200.0),
+                    12 => d.roll_on([0.0625, 1.0, 64.0][((r >> 9) % 3) as usize]),
+                    13 => d.roll_off(),
+                    14 => d.brake_on(f.abs() * 3.0),
+                    15 => d.spin_on(f.abs() * 3.0),
+                    16 => d.reverse_on(),
+                    17 => d.motion_off(),
+                    18 => d.set_pos_sec(f * 40.0),
+                    19 => d.set_tempo_pct(f * 120.0),
+                    20 => d.start_tempo_ramp(f * 50.0),
+                    21 => d.step_tempo_ramp(f.abs()),
+                    22 => d.set_range_pct([6.0, 8.0, 16.0, 50.0, 100.0][((r >> 9) % 5) as usize]),
+                    23 => d.key_wheel(((r >> 9) % 25) as i32 - 12),
+                    24 => d.keylock = r & 512 != 0,
+                    25 => d.sync_to(60.0 + f.abs() * 140.0, Some(f.abs())),
+                    26 => d.scrub_to(if r & 1024 != 0 { Some(f * 30.0) } else { None }),
+                    27 => d.play_quantized(),
+                    28 => d.change_sr([44100, 48000, 96000][((r >> 9) % 3) as usize]),
+                    _ => {}
+                }
+                d.render(&mut b, 1.0);
+                assert!(b.iter().all(|v| v.is_finite() && v.abs() < 16.0), "audio non valido (round {round}, comando {})", r % 30);
+                assert!(d.pos.is_finite(), "pos non finita (round {round}, comando {})", r % 30);
+            }
+        }
+    }
+
     #[test]
     fn keylock_keeps_pitch_varispeed_changes_it() {
         let sr = 44100;

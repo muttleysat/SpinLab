@@ -2467,6 +2467,24 @@ pub fn vst_probe_main() -> bool {
     vsthost::probe_main()
 }
 
+/// Registro degli errori (panic Rust ed errori JS) in `crash.log` nella cartella dati: dopo un blocco si capisce cosa e' successo.
+static CRASH_LOG: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+fn crash_write(kind: &str, msg: &str) {
+    use std::io::Write;
+    let Some(p) = CRASH_LOG.get() else { return };
+    if std::fs::metadata(p).map(|m| m.len() > 512 * 1024).unwrap_or(false) {
+        let _ = std::fs::rename(p, p.with_extension("old"));
+    }
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+        let _ = writeln!(f, "[{t}] {kind} v{} {}", env!("CARGO_PKG_VERSION"), msg.replace('\n', " | "));
+    }
+}
+#[tauri::command]
+fn log_js_error(msg: String) {
+    crash_write("js", &msg.chars().take(600).collect::<String>());
+}
+
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init()).on_window_event(|window, event| {
         // chiudendo la finestra principale si chiude tutto: l'uscita video (una finestra a parte, magari a schermo intero su un altro
@@ -2489,6 +2507,16 @@ pub fn run() {
             app.manage(LiveState::default());
             app.manage(McCancel::default());
             app.manage(EditorState::default());
+            if let Ok(d) = app.path().app_data_dir() {
+                let _ = std::fs::create_dir_all(&d);
+                let _ = CRASH_LOG.set(d.join("crash.log"));
+                let prev = std::panic::take_hook();
+                std::panic::set_hook(Box::new(move |info| {
+                    let th = std::thread::current();
+                    crash_write("panic", &format!("[{}] {}", th.name().unwrap_or("?"), info));
+                    prev(info);
+                }));
+            }
             if let Some(bad) = app.path().app_data_dir().ok().and_then(|d| vsthost::guard_recover(&d)) {
                 eprintln!("[{:.0}] la finestra del plugin {} ha fatto cadere l'app: non si aprira' piu'", engine::now_ms(), bad);
             }
@@ -2571,7 +2599,7 @@ pub fn run() {
             fs_roots, fs_list, fs_tracks, playlist_add_folder, analyze_tracks, analyze_playlist,
             preview_play, preview_stop, preview_seek, preview_state,
             stems_queue, stems_queue_playlist, stems_queue_path, stems_have, stems_cfg, stems_cfg_set, stems_bench_cmd, stems_delete, deck_stems, stems_auto, track_art, link_state, link_set, link_tempo, link_align, lib_missing, lib_relink_scan, lib_relink_apply, lib_duplicates, lib_merge, lib_forget, smart_list, smart_save, smart_delete, smart_search, smart_count, cues_sync, cue_meta, cover_fetch, cover_candidates, cover_set, cover_remove,
-            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, deck_part, flxdisp_active, midi_state, midi_send_long, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel, inst_editor_open, inst_editor_allow, inst_editor_close, inst_editor_is_open, inst_midi, inst_sync, inst_scan, inst_cached, inst_load, inst_unload, inst_note, inst_panic, inst_vol,
+            drum_load, drum_cmd, drum_save, zmix_set, zmix_style, zmix_prepare, seq_set, seq_run, seq_fx_set, deck_part, flxdisp_active, log_js_error, midi_state, midi_send_long, midi_ports, midi_out_info, midi_out_select, midi_send, midi_map_get, midi_map_set, write_text_file, audio_current, rec_start, rec_stop, live_start, live_stop, live_status, mixcloud_upload, mixcloud_cancel, inst_editor_open, inst_editor_allow, inst_editor_close, inst_editor_is_open, inst_midi, inst_sync, inst_scan, inst_cached, inst_load, inst_unload, inst_note, inst_panic, inst_vol,
             video::video_monitors, video::video_open, video::video_close, video::video_is_open, video::video_log, video::video_proxy, video::video_cleanup, video::video_hw, video::video_bench_clip, video::video_bench_clean, video::video_bench_decode, video::video_rec_prepare, video::video_rec_start, video::video_rec_frame, video::video_rec_stop, video::video_rec_mux
         ])
         .build(tauri::generate_context!())
