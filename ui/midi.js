@@ -735,7 +735,18 @@ function bindMidiPane() {
   };
   $("#mmLedCol").onchange = () => { MM.ledColor = $("#mmLedCol").checked; MM.bindings.forEach((b) => (b._led = undefined)); saveMap(); };
   $("#mmJog").onchange = () => { MM.jogTicks = Math.max(50, Math.min(60000, +$("#mmJog").value || 800)); $("#mmJog").value = MM.jogTicks; saveMap(); };
-  $("#mmExport").onclick = () => { $("#mmJson").value = mapJson(); $("#mmJsonBox").hidden = false; $("#mmJsonApply").hidden = true; $("#mmJson").select(); };
+  $("#mmExport").onclick = async () => {
+    const txt = mapJson();
+    $("#mmJson").value = txt; $("#mmJsonBox").hidden = false; $("#mmJsonApply").hidden = true;
+    const ports = [...new Set(MM.bindings.map((x) => x.port).filter(Boolean))];
+    const name = "Mappatura " + (ports[0] || MM.profile || "controller").replace(/[^\w .-]+/g, "_").trim() + ".json";
+    try { await navigator.clipboard.writeText(txt); } catch (e) {}
+    try {
+      const f = await T.dialog.save({ defaultPath: name, filters: [{ name: "JSON", extensions: ["json"] }] });
+      if (f) { await inv("write_text_file", { path: f, text: txt }); toast("Mappatura salvata: " + f + " (copiata anche negli appunti)"); }
+      else toast("Mappatura copiata negli appunti");
+    } catch (e) { toast("Mappatura copiata negli appunti; file non salvato: " + e); }
+  };
   $("#mmImport").onclick = () => { $("#mmJson").value = ""; $("#mmJsonBox").hidden = false; $("#mmJsonApply").hidden = false; $("#mmJson").focus(); };
   $("#mmJsonApply").onclick = () => {
     try { loadMapText($("#mmJson").value); saveMap(); renderMap(); $("#mmJsonBox").hidden = true; toast("Mappatura importata"); } catch (e) { toast("Mappatura non valida: " + e.message); }

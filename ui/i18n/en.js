@@ -4,6 +4,7 @@
    Le frasi mancanti si trovano con:  python tools/i18n_extract.py */
 window.SL_I18N_EN = {
   exact: {
+    "Mappatura copiata negli appunti": "Mapping copied to the clipboard",
     // FLX10, pad e controller (0.5.0)
     "TRIM: guadagno del canale (da -12 a +12 dB) · doppio clic per azzerare": "TRIM: channel gain (−12 to +12 dB) · double click to reset",
     "Beatgrid · shuffle: rimescola le fette di mezza battuta (premi di nuovo per spegnere)": "Beatgrid · shuffle: reshuffles the half-beat slices (press again to turn off)",
@@ -915,6 +916,8 @@ window.SL_I18N_EN = {
     "il thread di scrittura e' terminato in modo anomalo": "the writing thread ended abnormally",
   },
   patterns: [
+    ["Mappatura salvata: {a} (copiata anche negli appunti)","Mapping saved: {a} (also copied to the clipboard)"],
+    ["Mappatura copiata negli appunti; file non salvato: {a}","Mapping copied to the clipboard; file not saved: {a}"],
     // FLX10, pad e controller (0.5.0)
     ["Loop roll di {a} battito: avvia il loop, gli altri pad lo accorciano, ripremi questo per spegnerlo", "Loop roll of {a} beat: starts the loop, the other pads shorten it, press this one again to turn it off"],
     ["Deck {a}: hot cue {b}-{c}", "Deck {a}: hot cues {b}-{c}"],
